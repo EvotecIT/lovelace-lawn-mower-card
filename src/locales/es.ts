@@ -124,6 +124,7 @@ export const es = {
   "dashboard.cameraOnDemand": "La cámara se inicia solo al seleccionarla",
   "dashboard.closeCamera": "Cerrar",
   "mowingMap.garden": "Límite del jardín",
+  "mowingMap.reportedRoute": "Recorrido registrado por el cortacésped",
   "mowingMap.thisRun": "Este ciclo · recorrido",
   "mowingMap.mowerNow": "Posición actual",
   "mowingMap.coverageUnavailable": "Solo recorrido · área cortada exacta no disponible",

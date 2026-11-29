@@ -124,6 +124,7 @@ export const it = {
   "dashboard.cameraOnDemand": "La videocamera si avvia solo su richiesta",
   "dashboard.closeCamera": "Chiudi",
   "mowingMap.garden": "Confine del giardino",
+  "mowingMap.reportedRoute": "Percorso segnalato dal robot",
   "mowingMap.thisRun": "Questo ciclo · percorso",
   "mowingMap.mowerNow": "Posizione attuale",
   "mowingMap.coverageUnavailable": "Solo percorso · area tagliata esatta non disponibile",

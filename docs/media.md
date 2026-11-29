@@ -11,14 +11,16 @@ loaded while fresh position and current-run movement update separately.
 
 In Hero layout, a mowing session initially opens Map. Choosing another view
 overrides that default. Battery, reported current/target area, progress, and mower
-controls remain available in the card. Stale live positions are hidden, and the
-trail is labelled **Observed movement · not cut-area coverage**; it does not
-claim that every enclosed patch has been cut.
+controls remain available in the card. Stale live positions are hidden. A
+compatible integration can keep the observed route on the map while the same
+mission is paused and resumable. **Mower-reported route** identifies a separate
+route supplied by the mower for the selected map. The route does not show exact
+cut-area coverage.
 
 A compatible integration may provide a **Last known position**, shown with a
 muted marker, or **At dock · observed position** learned from an observed docked pose.
-These labels distinguish retained coordinates from **Mower now** and never
-restore an old route. **Centre on mower** also works for retained positions.
+These labels distinguish retained coordinates from **Mower now**.
+**Centre on mower** also works for retained positions.
 When docking is confirmed but coordinates are missing, the card says
 **Docked · map position unavailable**. Charging alone does not locate the dock.
 

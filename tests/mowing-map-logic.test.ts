@@ -60,6 +60,32 @@ test("client expires a live overlay even if the last response remains cached", (
   assert.equal(overlayIsFresh(scene, now - 6000), false);
 });
 
+test("a confirmed dock marker and paused trail survive browser clock skew", () => {
+  const data = payload();
+  const localNow = Date.parse("2026-09-06T12:10:00Z");
+  const scene = readMowingMapScene({ ...data, overlay: { ...data.overlay,
+    position: { x: 773, y: 465, heading: null },
+    position_status: "known_dock", docked: true,
+    trail_kind: "observed_movement", trail_status: "paused",
+    position_observed_at: "2026-09-06T12:00:00Z", generated_at: "2026-09-06T12:00:02Z",
+  } }, path, localNow);
+  assert.deepEqual(scene.overlay.position, { x: 773, y: 465, heading: null });
+  assert.deepEqual(scene.overlay.trail, data.overlay.trail);
+  assert.equal(overlayIsFresh(scene, localNow + 87_000), true);
+  assert.equal(overlayIsFresh(scene, localNow + 89_000), false);
+});
+
+test("a mower-reported route can render independently of pose confidence", () => {
+  const data = payload();
+  const scene = readMowingMapScene({ ...data, overlay: { ...data.overlay,
+    position: null, position_status: "unavailable", trail: [], reported_trail: data.overlay.trail,
+    generated_at: data.overlay.updated_at,
+  } }, path);
+  assert.equal(scene.overlay.position, null);
+  assert.deepEqual(scene.overlay.trail, data.overlay.trail);
+  assert.equal(scene.overlay.trail_kind, "mower_reported_path");
+});
+
 test("retained positions keep their provenance and never relabel a route as live", () => {
   for (const status of ["last_known", "known_dock"]) {
     const data = payload();

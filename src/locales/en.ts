@@ -135,6 +135,7 @@ export const en = {
   "dashboard.cameraOnDemand": "Camera starts only when selected",
   "dashboard.closeCamera": "Close",
   "mowingMap.garden": "Garden boundary",
+  "mowingMap.reportedRoute": "Mower-reported route",
   "mowingMap.thisRun": "This run · route",
   "mowingMap.mowerNow": "Mower now",
   "mowingMap.coverageUnavailable": "Route only · exact cut-area shading unavailable",

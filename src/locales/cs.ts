@@ -124,6 +124,7 @@ export const cs = {
   "dashboard.cameraOnDemand": "Kamera se spustí pouze při výběru",
   "dashboard.closeCamera": "Zavřít",
   "mowingMap.garden": "Hranice zahrady",
+  "mowingMap.reportedRoute": "Trasa hlášená sekačkou",
   "mowingMap.thisRun": "Tento běh · trasa",
   "mowingMap.mowerNow": "Sekačka nyní",
   "mowingMap.coverageUnavailable": "Pouze trasa · přesné stínování oblasti sekání není k dispozici",

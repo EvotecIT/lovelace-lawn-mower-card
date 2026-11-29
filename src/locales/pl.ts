@@ -126,6 +126,7 @@ export const pl = {
   "dashboard.cameraOnDemand": "Kamera uruchamia się dopiero po wybraniu",
   "dashboard.closeCamera": "Zamknij",
   "mowingMap.garden": "Granice ogrodu",
+  "mowingMap.reportedRoute": "Trasa zgłoszona przez kosiarkę",
   "mowingMap.thisRun": "Ten przejazd · trasa",
   "mowingMap.mowerNow": "Kosiarka teraz",
   "mowingMap.coverageUnavailable": "Tylko trasa · brak dokładnej mapy skoszonego obszaru",
