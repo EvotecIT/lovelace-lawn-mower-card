@@ -28,6 +28,8 @@ export type MowingMapScene = {
   overlay: {
     position: (MapPoint & { heading: number | null }) | null;
     trail: number[][][];
+    trail_kind?: "mower_reported_path" | "observed_movement";
+    local_updated_at?: number;
     position_status: string;
     position_observed_at: string | null;
     docked: boolean;
@@ -51,7 +53,7 @@ function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-export function readMowingMapScene(value: unknown, path: string): MowingMapScene {
+export function readMowingMapScene(value: unknown, path: string, receivedAt = Date.now()): MowingMapScene {
   const data = record(value);
   if (!mowingMapPath(path) || data.schema_version !== 1 ||
       typeof data.revision !== "string" || !/^[a-f0-9]{64}$/.test(data.revision) ||
@@ -66,25 +68,21 @@ export function readMowingMapScene(value: unknown, path: string): MowingMapScene
   const position = record(overlay.position);
   const status = overlay.position_status;
   const observedAt = typeof overlay.position_observed_at === "string" ? overlay.position_observed_at : null;
-  const retainedAge = Date.parse(String(overlay.updated_at)) - Date.parse(observedAt || "");
+  const updatedAt = typeof overlay.updated_at === "string" ? overlay.updated_at : null;
+  const generatedAt = typeof overlay.generated_at === "string" ? Date.parse(overlay.generated_at) : NaN;
+  const retainedAge = Date.parse(updatedAt || "") - Date.parse(observedAt || "");
+  const acceptsObservedTrail = status === "current" ||
+    (overlay.trail_kind === "observed_movement" &&
+      (overlay.trail_status === "paused" ||
+        (status === "last_known" && retainedAge >= -5000 && retainedAge <= 90_000)));
   const retained = (status === "last_known" || (status === "known_dock" && overlay.docked === true)) &&
     Number.isFinite(retainedAge) && retainedAge >= -5000 &&
     retainedAge <= (status === "known_dock" ? 7 : 1) * 86400_000;
   const validPoint = (point: Record<string, unknown>) =>
     finite(point.x) && finite(point.y) && point.x >= 0 && point.x <= width &&
     point.y >= 0 && point.y <= height;
-  const trail: number[][][] = [];
-  let pointCount = 0;
-  if (Array.isArray(overlay.trail) && overlay.trail.length <= 128) {
-    for (const segment of overlay.trail) {
-      if (!Array.isArray(segment) || segment.length < 2 ||
-          pointCount + segment.length > 4096) continue;
-      if (!segment.every((point) => Array.isArray(point) && point.length === 2 &&
-          validPoint({ x: point[0], y: point[1] }))) continue;
-      trail.push(segment);
-      pointCount += segment.length;
-    }
-  }
+  const observedTrail = acceptsObservedTrail ? readTrail(overlay.trail, validPoint) : [];
+  const reportedTrail = observedTrail.length ? [] : readTrail(overlay.reported_trail, validPoint);
   return {
     revision: data.revision, width, height,
     map_index: data.map_index as number, map_id: data.map_id as number,
@@ -104,16 +102,36 @@ export function readMowingMapScene(value: unknown, path: string): MowingMapScene
         ? { x: position.x as number, y: position.y as number,
             heading: status !== "last_known" && finite(position.heading) ? position.heading : null }
         : null,
-      trail: status === "current" ? trail : [],
+      trail: reportedTrail.length ? reportedTrail : observedTrail,
+      trail_kind: reportedTrail.length ? "mower_reported_path" : "observed_movement",
+      local_updated_at: Number.isFinite(generatedAt)
+        ? receivedAt - (generatedAt - Date.parse(updatedAt || "")) : undefined,
       position_status: typeof overlay.position_status === "string"
         ? overlay.position_status : "unavailable",
       position_observed_at: observedAt,
       docked: overlay.docked === true,
-      updated_at: typeof overlay.updated_at === "string" ? overlay.updated_at : null,
+      updated_at: updatedAt,
       max_age_seconds: finite(overlay.max_age_seconds)
         ? Math.max(1, Math.min(90, overlay.max_age_seconds)) : 90,
     },
   };
+}
+
+function readTrail(
+  value: unknown, validPoint: (point: Record<string, unknown>) => boolean,
+): number[][][] {
+  if (!Array.isArray(value) || value.length > 128) return [];
+  const trail: number[][][] = [];
+  let pointCount = 0;
+  for (const segment of value) {
+    if (!Array.isArray(segment) || segment.length < 2 ||
+        pointCount + segment.length > 4096) continue;
+    if (!segment.every((point) => Array.isArray(point) && point.length === 2 &&
+        validPoint({ x: point[0], y: point[1] }))) continue;
+    trail.push(segment);
+    pointCount += segment.length;
+  }
+  return trail;
 }
 
 export type MowingMapZone = { zone_id: number | string; name: string; label_x: number; label_y: number };
@@ -224,8 +242,16 @@ export function nextRefreshDelay(hasScene: boolean, failures: number): number {
   return Math.min(8000, 2000 * 2 ** (failures - 1));
 }
 
+function overlayTime(scene: MowingMapScene): number {
+  return scene.overlay.local_updated_at ?? Date.parse(scene.overlay.updated_at || "");
+}
+
+export function overlayExpiresAt(scene: MowingMapScene): number {
+  return overlayTime(scene) + scene.overlay.max_age_seconds * 1000;
+}
+
 export function overlayIsFresh(scene: MowingMapScene, now = Date.now()): boolean {
-  const updated = Date.parse(scene.overlay.updated_at || "");
+  const updated = overlayTime(scene);
   const age = now - updated;
   return Number.isFinite(updated) && age >= -5000 &&
     age <= scene.overlay.max_age_seconds * 1000;

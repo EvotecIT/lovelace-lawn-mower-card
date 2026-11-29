@@ -124,6 +124,7 @@ export const de = {
   "dashboard.cameraOnDemand": "Die Kamera startet erst nach Auswahl",
   "dashboard.closeCamera": "Schließen",
   "mowingMap.garden": "Gartengrenze",
+  "mowingMap.reportedRoute": "Vom Mäher gemeldete Strecke",
   "mowingMap.thisRun": "Dieser Einsatz · Strecke",
   "mowingMap.mowerNow": "Mäher jetzt",
   "mowingMap.coverageUnavailable": "Nur Strecke · genaue Schnittflächen fehlen",

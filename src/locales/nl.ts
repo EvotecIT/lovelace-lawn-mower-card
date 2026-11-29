@@ -124,6 +124,7 @@ export const nl = {
   "dashboard.cameraOnDemand": "De camera start pas als je hem kiest",
   "dashboard.closeCamera": "Sluiten",
   "mowingMap.garden": "Tuingrens",
+  "mowingMap.reportedRoute": "Route gemeld door de maaier",
   "mowingMap.thisRun": "Deze ronde · route",
   "mowingMap.mowerNow": "Maaier nu",
   "mowingMap.coverageUnavailable": "Alleen route · exacte gemaaide oppervlakte niet beschikbaar",

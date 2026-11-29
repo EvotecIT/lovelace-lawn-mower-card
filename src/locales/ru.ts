@@ -126,6 +126,7 @@ export const ru = {
   "dashboard.cameraOnDemand": "Камера запускается только по запросу",
   "dashboard.closeCamera": "Закрыть",
   "mowingMap.garden": "Граница сада",
+  "mowingMap.reportedRoute": "Маршрут по данным косилки",
   "mowingMap.thisRun": "Текущий запуск · маршрут",
   "mowingMap.mowerNow": "Косилка сейчас",
   "mowingMap.coverageUnavailable": "Только маршрут · точная карта скошенного недоступна",

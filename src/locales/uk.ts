@@ -126,6 +126,7 @@ export const uk = {
   "dashboard.cameraOnDemand": "Камера запускається лише за запитом",
   "dashboard.closeCamera": "Закрити",
   "mowingMap.garden": "Межа саду",
+  "mowingMap.reportedRoute": "Маршрут за даними косарки",
   "mowingMap.thisRun": "Поточний запуск · маршрут",
   "mowingMap.mowerNow": "Косарка зараз",
   "mowingMap.coverageUnavailable": "Лише маршрут · точна карта скошеного недоступна",

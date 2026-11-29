@@ -10,7 +10,7 @@ import { DREAME_LAWN_MOWER_SERVICE_DOMAIN } from "./card-logic";
 import { mapControlIcon, mowerMapMarker, mowingMapStyles } from "./mowing-map-presentation";
 import {
   availableMapBackgrounds, constrainViewport, DEFAULT_MOWER_SIZE, gardenEmphasis, mowerMarkerTransform, worldDim, effectiveMapBackground, fitMap, isWorldBackground,
-  mowingMapPath, viewLimits, normalizeMapBackground, overlayIsFresh, positionStatusKey,
+  mowingMapPath, viewLimits, normalizeMapBackground, overlayExpiresAt, overlayIsFresh, positionStatusKey,
   readMowingMapScene, zoomMap, nextRefreshDelay, SCENE_TIMEOUT_MS, backgroundRequestPath, cardDrawsZoneLabels,
   type MapBackground, type MapPoint, type MapViewport, type MowerSize, type MowingMapScene,
 } from "./mowing-map-logic";
@@ -237,8 +237,7 @@ export class LawnMowerMowingMap extends LitElement {
   private _expireOverlay(scene: MowingMapScene): void {
     this._clearExpiry();
     if (!overlayIsFresh(scene)) return;
-    const remaining = Date.parse(scene.overlay.updated_at || "") +
-      scene.overlay.max_age_seconds * 1000 - Date.now();
+    const remaining = overlayExpiresAt(scene) - Date.now();
     this._expiryTimer = window.setTimeout(() => {
       this._expiryTimer = undefined;
       this.requestUpdate();
@@ -1030,7 +1029,9 @@ export class LawnMowerMowingMap extends LitElement {
         <div class="legend">
           <span class="legend-item"><span class="swatch" aria-hidden="true"></span>${this._t("mowingMap.garden")}</span>
           ${fresh && scene?.overlay.trail.length ? html`
-            <span class="legend-item"><span class="swatch route" aria-hidden="true"></span>${this._t("mowingMap.thisRun")}</span>` : nothing}
+            <span class="legend-item"><span class="swatch route" aria-hidden="true"></span>${this._t(
+              scene.overlay.trail_kind === "mower_reported_path" ? "mowingMap.reportedRoute" : "mowingMap.thisRun"
+            )}</span>` : nothing}
           <span class=${`status${position ? " current" : ""}${this._error ? " error" : ""}`} role="status">
           <span class="status-dot" aria-hidden="true"></span>
           ${this._loading ? this._t("mowingMap.loading") : this._error

@@ -124,6 +124,7 @@ export const fr = {
   "dashboard.cameraOnDemand": "La caméra démarre uniquement sur demande",
   "dashboard.closeCamera": "Fermer",
   "mowingMap.garden": "Limite du jardin",
+  "mowingMap.reportedRoute": "Trajet transmis par la tondeuse",
   "mowingMap.thisRun": "Ce cycle · trajet",
   "mowingMap.mowerNow": "Tondeuse maintenant",
   "mowingMap.coverageUnavailable": "Trajet seul · surface tondue exacte indisponible",
