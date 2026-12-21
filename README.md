@@ -113,7 +113,8 @@ For narrow desktop dashboard columns, prefer **Hero**, **Default**, or
 
 In **History**, switch between seven and thirty days to total the runs available
 on the card. The mower supplies up to 30 reports, so busy periods can be incomplete.
-Open a run and expand **Run insights** to see time per 100 m², observed charging
+Open **Schedules** for recent Home Assistant start outcomes, including skipped
+requests that never created a run. Open a run and expand **Run insights** to see time per 100 m², observed charging
 stops, matched Home Assistant schedule starts and results. Select a repeated
 photo location to see the image. Only exact locations on the same map count.
 

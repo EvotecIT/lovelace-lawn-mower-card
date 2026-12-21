@@ -24,6 +24,7 @@ export function renderHeroMedia(model: HeroLayoutModel, views: readonly HeroView
     ${views.includes("history") && (model.taskHistoryPath || hasSeasonSources(model.seasonSources ?? {})) ? html`
       <lawn-mower-task-history class=${`hero-layer hero-history${model.activeView === "history" ? " active" : ""}`}
         .hass=${model.hass} .path=${model.taskHistoryPath} .locale=${model.locale} .seasonSources=${model.seasonSources ?? {}}
+        .scheduleOutcomes=${model.scheduleOutcomes}
         .active=${model.activeView === "history" && model.mediaVisible !== false}
       ></lawn-mower-task-history>` : nothing}
     ${views.includes("overview") && model.appearance.artwork ? html`<img

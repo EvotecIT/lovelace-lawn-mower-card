@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historyDays, historySummary, historyDirection, historyPreferenceRows, historyMapBounds, historyPath, readHistoryDetail, readHistoryList } from "../src/task-history-logic.ts";
+import { scheduleHistory, historyDays, historySummary, historyDirection, historyPreferenceRows, historyMapBounds, historyPath, readHistoryDetail, readHistoryList } from "../src/task-history-logic.ts";
 import { availableHeroViews, resolveHeroView, tabColumns } from "../src/hero-views.ts";
 import { fetchPrivateApi } from "../src/private-api.ts";
 
@@ -159,4 +159,11 @@ test("thirty days includes last fortnight but excludes old reports", () => {
   const runs = [0, 14, 31].map(days => ({ ...task, started_at: now.getTime()/1000 - days*86400 }));
   assert.equal(historySummary(runs, now, 7).runs, 1);
   assert.equal(historySummary(runs, now, 30).runs, 2);
+});
+
+test("schedule history shows missed starts without a task and omits untrusted detail", () => {
+  const row = { status:"skipped", reason:"low_battery", observed_at:"2026-01-01T00:00:00Z", detail:"private" };
+  assert.deepEqual(scheduleHistory([row, {...row, status:"other"}, {...row,reason:"private text"}]),
+    [{ at:1767225600, status:"skipped", reason:"low_battery" }]);
+  assert.equal(scheduleHistory(Array(8).fill(row)).length,5);
 });

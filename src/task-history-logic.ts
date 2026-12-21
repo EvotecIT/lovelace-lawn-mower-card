@@ -1,4 +1,17 @@
 /** The card consumes only versioned HA data, never vendor paths or packets. */
+import { OUTCOME_STATUSES } from "./mowing-automation.ts";
+
+export function scheduleHistory(input: unknown) {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 5).flatMap(value => {
+    const { observed_at, status, reason } = record(value);
+    const at = typeof observed_at === "string" ? epoch(Date.parse(observed_at) / 1000) : null;
+    return at && typeof status === "string" && OUTCOME_STATUSES.has(status) &&
+      typeof reason === "string" && /^[a-z0-9_]{1,100}$/.test(reason)
+      ? [{ at, status, reason }] : [];
+  });
+}
+
 export type HistoryTask = {
   id: string; mode: number | null; started_at: number | null; reported_at: number | null;
   duration_minutes: number | null; area_sqm: number | null; result: number | null;

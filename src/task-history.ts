@@ -1,10 +1,11 @@
 import { LitElement, html, nothing, svg, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "./card-config";
-import { createTranslator, mowerNumberFormat, orderedHistoryDate, type SupportedLocale } from "./localization";
+import { automationReason } from "./mowing-automation";
+import { type TranslationKey, createTranslator, mowerNumberFormat, orderedHistoryDate, type SupportedLocale } from "./localization";
 import { fetchPrivateApi } from "./private-api";
 import {
-  historyMapBounds, historyPath, readHistoryDetail, readHistoryList,
+  scheduleHistory, historyMapBounds, historyPath, readHistoryDetail, readHistoryList,
   historyDirection, historyPreferenceRows, historyDays, historySummary,
   type HistoryTask, type HistoryDetail, type HistoryDay,
 } from "./task-history-logic";
@@ -16,6 +17,7 @@ import { readSeason, seasonStart, type Season, type SeasonMetric, type SeasonSou
 @customElement("lawn-mower-task-history")
 export class LawnMowerTaskHistory extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public scheduleOutcomes?: unknown;
   @property() public path?: string;
   @property({ type: Boolean }) public active = false;
   @property({ attribute: false }) public locale: SupportedLocale = "en";
@@ -247,6 +249,7 @@ export class LawnMowerTaskHistory extends LitElement {
     if (!this.active) return nothing;
     if (!historyPath(this.path)) return this._renderSeasonOnly();
     const task = this._selected, detail = this._detail;
+    const outcomes = scheduleHistory(this.scheduleOutcomes);
     const runs = task ? historyDays(this._tasks, new Date()).flatMap(day => day.tasks) : [];
     const index = runs.findIndex(run => run.id === task?.id);
     return html`<section aria-label=${this._t("history.title")} aria-busy=${this._status === "loading"}>
@@ -264,6 +267,11 @@ export class LawnMowerTaskHistory extends LitElement {
         <button class="icon-button" aria-label=${this._t("pointCloud.refresh")} title=${this._t("pointCloud.refresh")}
           ?disabled=${this._status === "loading"} @click=${() => { if (!task) this._resetSeason(); void this._load(task, true); }}><ha-icon icon="mdi:refresh"></ha-icon></button>
       </header>
+      ${!task && outcomes.length ? html`<details class="panel insights">
+        <summary>${this._t("schedule.title")} · Home Assistant (${outcomes.length})</summary>
+        ${outcomes.map(row => html`<p><strong>${this._date(row.at)}</strong> ·
+          ${this._t(`automation.status.${row.status}` as TranslationKey)} — ${automationReason(row.reason, this._t)}</p>`)}
+      </details>` : nothing}
       ${(detail?.stale ?? this._cached) ? html`<p class="cache-note" role="status">${this._t("history.cached")}</p>` : nothing}
       ${this._status === "loading" ? html`<p class="message" role="status">${this._t("history.loading")}</p>`
         : this._status === "error" ? html`<div class="message" tabindex="-1" role="alert"><p>${this._t("history.error")}</p><button @click=${() => this._load(task, true)}>${this._t("pointCloud.tryAgain")}</button></div>`

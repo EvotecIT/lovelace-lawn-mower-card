@@ -247,3 +247,9 @@ Omit a section to hide it while keeping its configuration. An empty
 requires `show_advanced_details: true` and compatible telemetry. These placement
 options apply to both Hero compositions; they do not rearrange traditional
 layouts.
+
+### Accent presets
+
+In the visual editor, choose an appearance preset and open **Advanced appearance**.
+Select a color swatch or enter a hex color for the card. **Follow Home Assistant
+theme** removes the color override. The change applies to this card only.

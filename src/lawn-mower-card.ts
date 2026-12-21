@@ -1049,6 +1049,7 @@ export class LawnMowerCard extends LitElement {
       mowingMapPath: scenePath,
       taskHistoryPath: historyPath(mower.attributes.task_history_api_path),
       seasonSources: season,
+      scheduleOutcomes: mower.attributes.recent_scheduled_runs,
       mapBackground: this._config.map_background,
       mowerEntityId: this._config.entity,
       worldTiles: worldTileConfig(this._config),

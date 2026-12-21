@@ -88,7 +88,10 @@ const entity = (id,state,attributes) => {
   hass.entities[id]={platform:"dreame_lawn_mower",device_id:"dashboard-demo"};
 };
 entity("lawn_mower.demo",query.get("state") || "mowing",{friendly_name:"Garden mower",supported_features:7,...(query.get("battery")==="none"?{}:{battery_level:query.get("battery") || 87})});
-if (query.get("history") === "insights") hass.states["lawn_mower.demo"].attributes.mowing_time = 58;
+if (query.get("history") === "insights") Object.assign(hass.states["lawn_mower.demo"].attributes, {
+  mowing_time: 58,
+  recent_scheduled_runs: [{status:"skipped",reason:"low_battery",observed_at:new Date().toISOString()}],
+});
 if (query.has("history")) hass.states["lawn_mower.demo"].attributes.task_history_api_path=taskHistory.path;
 // Lifetime counters whose monthly statistics feed the season view (?season=none leaves them out).
 const seasonIds = { area:"sensor.demo_total_mowed_area", minutes:"sensor.demo_total_mowing_time", sessions:"sensor.demo_total_mowing_sessions" };
