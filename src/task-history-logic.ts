@@ -88,7 +88,7 @@ function readInsights(value: unknown, pins: ReadonlyMap<number, unknown>) {
     if (!Array.isArray(pair) || pair.length !== 2) continue;
     const [before, after] = pair.map(v => number(v, 0, 100));
     if (before == null || after == null || before === after) continue;
-    if (key === "efficient_mode" && !pair.every(v => v === 0 || v === 1)) continue;
+    if (key === "efficient_mode" && !pair.every(v => v === 0 || v === 1 || v === 3)) continue;
     settings.push([key, before, after]);
   }
   return { stops: stops !== null && stops >= 0 ? stops : null, scheduled, repeated, rates,

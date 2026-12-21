@@ -386,6 +386,11 @@ export class LawnMowerTaskHistory extends LitElement {
     return mowerNumberFormat(this.locale, this.hass?.locale?.number_format, { style: "percent", maximumFractionDigits: digits }).format(points / 100);
   }
 
+  private _efficiency(value: number): string {
+    return this._t(value === 3 ? "history.rush" : value === 0 ? "option.standard"
+      : value === 1 ? "option.efficient" : "common.unknown");
+  }
+
   private _renderInsights(detail: HistoryDetail) {
     const { stops, scheduled, repeated, rates, zone, settings, previous } = detail.insights;
     const peak = Math.max(1, ...rates.map(([, rate]) => rate));
@@ -401,8 +406,8 @@ export class LawnMowerTaskHistory extends LitElement {
       ${previous && settings.length ? html`<h4>${this._t("history.changes")} · ${this._date(previous)}</h4>
         ${settings.map(([key, before, after]) => {
           const height = key === "mowing_height_cm";
-          const format = (v: number) => height ? this._number(v, "cm", 1) : this._t(v ? "common.on" : "common.off");
-          return html`<p>${this._t(height ? "planner.mowingHeight" : "option.efficient")} · ${format(before)} → ${format(after)}</p>`;
+          const format = (v: number) => height ? this._number(v, "cm", 1) : this._efficiency(v);
+          return html`<p>${this._t(height ? "planner.mowingHeight" : "planner.efficiency")} · ${format(before)} → ${format(after)}</p>`;
         })}` : nothing}
       ${zone && rates.length > 1 ? html`<h4>${this._t("common.zone")} ${zone} · ${this._t("history.perHundred", { value: this._t("hero.battery") })}</h4>
         ${rates.map(([at, rate]) => html`<div class="rate"><span>${this._date(at)}</span>
@@ -482,7 +487,7 @@ export class LawnMowerTaskHistory extends LitElement {
     const efficiency = settings.efficient_mode;
     const direction = historyDirection(settings);
     return html`<dl class="settings-values">${height !== null ? html`<div><dt>${this._t("planner.mowingHeight")}</dt><dd>${this._number(height, "cm")}</dd></div>` : nothing}
-      ${typeof efficiency === "number" ? html`<div><dt>${this._t("planner.efficiency")}</dt><dd>${efficiency === 3 ? this._t("history.rush") : this._t(efficiency === 0 ? "option.standard" : efficiency === 1 ? "option.efficient" : "common.unknown")}</dd></div>` : nothing}
+      ${typeof efficiency === "number" ? html`<div><dt>${this._t("planner.efficiency")}</dt><dd>${this._efficiency(efficiency)}</dd></div>` : nothing}
       ${settings.mowing_direction_mode !== undefined || settings.mowing_direction_degrees !== undefined ? html`<div><dt>${this._t("planner.directionMode")}</dt><dd>${this._t(direction.mode === 0 ? "option.none" : direction.mode === 1 ? "option.mowAtAngle" : direction.mode === 2 ? "option.checkerboard" : "common.unknown")}</dd></div>` : nothing}
       ${direction.degrees !== null ? html`<div><dt>${this._t("planner.direction")}</dt><dd>${this._number(direction.degrees, "°")}</dd></div>` : nothing}
       ${typeof settings.edge_mowing_walk_mode === "number" ? html`<div><dt>${this._t("planner.turningMethod")}</dt><dd>${this._t(settings.edge_mowing_walk_mode === 0 ? "option.lawnCare" : settings.edge_mowing_walk_mode === 1 ? "option.efficient" : "common.unknown")}</dd></div>` : nothing}</dl>`;

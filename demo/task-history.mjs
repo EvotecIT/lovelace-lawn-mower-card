@@ -34,7 +34,7 @@ export function taskHistoryFixture(query, photoUrl) {
       ...(state==="insights"&&index===0?{
         per_zone_settings:false,zone_results:[[4,2]],obstacle_photo_pins:[[1,4500,2700]],
         insights:{charging_stops:1,scheduled_start:new Date(at*1000).toISOString(),
-          repeated_photos:[[1,2]],previous_start:at-86400,changes:{mowing_height_cm:[5,5.5]},
+          repeated_photos:[[1,2]],previous_start:at-86400,changes:{mowing_height_cm:[5,5.5],efficient_mode:[0,1]},
           zone:4,zone_rates:[[at,9.71],[at-86400,12],[at-172800,11.4]]},
       }:{}),
       ...(state==="highbattery"&&index===0?{battery_comparison:{baseline_count:5,increase_percent:28}}:{}),

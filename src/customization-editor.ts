@@ -96,7 +96,7 @@ export class CustomizationEditor extends LitElement {
           ${this.textField(this.t("appearance.accent"), config.accent_color, value => { const next={...config}; if (!value) delete next.accent_color; else next.accent_color=value; this.change(next); })}
           <div class="accents" role="group" aria-label=${this.t("appearance.accent")}>
             ${["#237749", "#007f87", "#1564bf", "#6754ca", "#b14726"].map(color => html`<button type="button"
-              aria-pressed=${String(typeof config.accent_color === "string" && config.accent_color.toLowerCase() === color)} aria-label=${color} title=${color}
+              aria-pressed=${String(typeof config.accent_color === "string" && config.accent_color.trim().toLowerCase() === color)} aria-label=${color} title=${color}
               @click=${() => this.change({ ...config, accent_color: color })}><span style=${`background:${color}`}></span></button>`)}
             <button type="button" @click=${() => { const next = {...config}; delete next.accent_color; this.change(next); }}>${this.t("custom.followTheme")}</button>
           </div>

@@ -1768,9 +1768,9 @@ export class LawnMowerCard extends LitElement {
         }, Boolean(this._mutationInFlight), this._t, this._locale, this.hass) : nothing}
       ${customFirst ? inlineContent : nothing}
       ${schedules.length ? renderSchedulePanel(
-        schedules.map(control => ({ ...control, available: control.available && !Boolean(this._mutationInFlight) })),
+        schedules,
         (entityId, enabled) => this._toggleSwitch(entityId, enabled), this._t,
-        this._renderWeekPlan(schedules, automation),
+        this._renderWeekPlan(schedules, automation), Boolean(this._mutationInFlight),
       ) : this._weekPlanHasRuns([], automation) ? html`
         <!-- Without native plans, the automation's own starts still make a week. -->
         <section class="schedule-panel">

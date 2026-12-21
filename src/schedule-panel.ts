@@ -111,6 +111,7 @@ export function renderSchedulePanel(
   t: Translator,
   /** What the plans add up to over the next days, shown above the plans. */
   overview?: unknown,
+  busy = false,
 ): TemplateResult {
   const conflicts = conflictingSchedules(controls);
   const showMapLabels = new Set(
@@ -148,7 +149,7 @@ export function renderSchedulePanel(
                   state: t(control.enabled ? "common.enabled" : "common.disabled"),
                 })}
                 aria-checked=${String(control.enabled)}
-                ?disabled=${!control.available}
+                ?disabled=${busy || !control.available}
                 @click=${() => onToggle(control.entityId, control.enabled)}
               ></button>
             </div>

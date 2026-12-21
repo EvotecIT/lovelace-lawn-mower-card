@@ -20,6 +20,8 @@ export function mowerHassChanged(
 ): boolean {
   if (!previous || !next || !config) return true;
   if (
+    previous.connection !== next.connection || previous.user?.id !== next.user?.id ||
+    previous.user?.is_admin !== next.user?.is_admin ||
     previous.language !== next.language || previous.locale !== next.locale ||
     previous.entities !== next.entities || previous.services !== next.services ||
     previous.themes !== next.themes
