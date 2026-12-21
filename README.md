@@ -109,6 +109,25 @@ card width while keeping the Camera tab available.
 For narrow desktop dashboard columns, prefer **Hero**, **Default**, or
 **Compact**. The older **Wide** preset has a known container-resizing limitation.
 
+### Reading the dashboard
+
+In **History**, switch between seven and thirty days to total the runs available
+on the card. The mower supplies up to 30 reports, so busy periods can be incomplete.
+Open **Schedules** for recent Home Assistant start outcomes, including skipped
+requests that never created a run. Open a run and expand **Run insights** to see time per 100 m², observed charging
+stops, matched Home Assistant schedule starts and results. Select a repeated
+photo location to see the image. Only exact locations on the same map count.
+
+Use the arrows above a report to open newer or older runs. Open earlier runs to make their settings and battery use available for comparison.
+Zone trends require completed single-zone runs with complete observations.
+Older integrations can still show history without these extra measurements.
+The schedule list flags identical weekday and start times on enabled tasks.
+It cannot predict overlaps between tasks with different starts.
+
+With the 3D view focused, use the arrow keys to rotate, **+** and **−** to zoom
+and **Home** to reset the view. Switching tabs keeps the loaded scene available.
+Changing the map or Home Assistant session clears it.
+
 ## Documentation
 
 | I want to… | Guide |

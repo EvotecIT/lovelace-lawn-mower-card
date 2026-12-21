@@ -92,6 +92,7 @@ export type LawnMowerCardConfig = {
   name?: string;
   layout?: "default" | "compact" | "wide" | "hero" | "tile";
   hero_label?: string;
+  show_mowing_estimate?: boolean;
   show_hero_label?: boolean;
   hero_image?: string;
   hero_layout?: "cinematic" | "dashboard";

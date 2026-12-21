@@ -1,4 +1,17 @@
 /** The card consumes only versioned HA data, never vendor paths or packets. */
+import { OUTCOME_STATUSES } from "./mowing-automation.ts";
+
+export function scheduleHistory(input: unknown) {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 5).flatMap(value => {
+    const { observed_at, status, reason } = record(value);
+    const at = typeof observed_at === "string" ? epoch(Date.parse(observed_at) / 1000) : null;
+    return at && typeof status === "string" && OUTCOME_STATUSES.has(status) &&
+      typeof reason === "string" && /^[a-z0-9_]{1,100}$/.test(reason)
+      ? [{ at, status, reason }] : [];
+  });
+}
+
 export type HistoryTask = {
   id: string; mode: number | null; started_at: number | null; reported_at: number | null;
   duration_minutes: number | null; area_sqm: number | null; result: number | null;
@@ -15,6 +28,7 @@ export type HistoryBattery = {
   settings_observed_at: number | null; settings_timing: "at_start" | "first_observed" | "unavailable";
 };
 export type HistoryDetail = {
+  insights: ReturnType<typeof readInsights>;
   id: string; started_at: number | null; ended_at: number | null; duration_minutes: number | null;
   area_sqm: number | null; mode: number | null; result: number | null;
   features: HistoryFeature[]; faults: [number | null, number][]; zone_results: [number, number][];
@@ -50,6 +64,35 @@ export function readHistoryList(value: unknown, path: string): { tasks: HistoryT
       duration_minutes: number(task.duration_minutes), area_sqm: number(task.area_sqm), result: integer(task.result), detail_path: `${path}/${id}` };
   });
   return { tasks, stale: data.stale === true };
+}
+
+function readInsights(value: unknown, pins: ReadonlyMap<number, unknown>) {
+  const info = record(value), changes = record(info.changes);
+  const stops = integer(info.charging_stops), zone = integer(info.zone);
+  const scheduled = typeof info.scheduled_start === "string" && info.scheduled_start.length <= 40
+    ? epoch(Date.parse(info.scheduled_start) / 1000) : null;
+  const repeated: [number, number][] = [], rates: [number, number][] = [];
+  if (Array.isArray(info.repeated_photos)) for (const pair of info.repeated_photos.slice(0, 100)) {
+    if (!Array.isArray(pair)) continue;
+    const index = integer(pair[0]), count = integer(pair[1]);
+    if (index !== null && pins.has(index) && count && count > 0 && count <= 29) repeated.push([index, count]);
+  }
+  if (Array.isArray(info.zone_rates)) for (const pair of info.zone_rates.slice(0, 30)) {
+    if (!Array.isArray(pair)) continue;
+    const at = epoch(pair[0]), rate = number(pair[1]);
+    if (at && rate !== null) rates.push([at, rate]);
+  }
+  const settings: [string, number, number][] = [];
+  for (const key of ["mowing_height_cm", "efficient_mode"]) {
+    const pair = changes[key];
+    if (!Array.isArray(pair) || pair.length !== 2) continue;
+    const [before, after] = pair.map(v => number(v, 0, 100));
+    if (before == null || after == null || before === after) continue;
+    if (key === "efficient_mode" && !pair.every(v => v === 0 || v === 1 || v === 3)) continue;
+    settings.push([key, before, after]);
+  }
+  return { stops: stops !== null && stops >= 0 ? stops : null, scheduled, repeated, rates,
+    zone: zone && zone > 0 ? zone : null, settings, previous: epoch(info.previous_start) };
 }
 
 export function readHistoryDetail(value: unknown, path: string, id: string): HistoryDetail {
@@ -101,6 +144,7 @@ export function readHistoryDetail(value: unknown, path: string, id: string): His
     zone_results: pairs(data.zone_results), recorded_settings: settings, per_zone_settings: data.per_zone_settings === true,
     battery, photo_paths: photos as string[], stale: data.stale === true,
     obstacle_photo_pins: [...pins.values()],
+    insights: readInsights(data.insights, pins),
     battery_comparison: battery?.source === "observed" && battery.coverage === "complete" &&
       data.result === 1 && count !== null && count >= 5 && count <= 15 && increase !== null
       ? { baseline_count: count, increase_percent: increase }

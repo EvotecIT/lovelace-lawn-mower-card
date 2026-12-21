@@ -33,7 +33,7 @@ import { MediaVisibility } from "./media-visibility";
 import { ViewingAction, validateViewingAction } from "./viewing-action";
 import { markerImageUrl, mowerMarkerSize, mowingMapPath } from "./mowing-map-logic";
 import { photoAlbumAvailable } from "./photo-album-logic";
-import { mowingAreaProgress, type MowingAreaProgress } from "./mowing-progress";
+import { remainingMinutes, mowingAreaProgress, type MowingAreaProgress } from "./mowing-progress";
 
 import {
   getStubConfig,
@@ -113,6 +113,8 @@ import {
 import {
   LawnMowerFeature,
   mowerAdvertisesFeature,
+  needsStandardMowerView,
+  standardStartAllowed,
   mowerSupportsFeature,
 } from "./mower-capabilities";
 import {
@@ -698,6 +700,7 @@ export class LawnMowerCard extends LitElement {
       this._config.name ||
       this._friendlyName(mower) ||
       this._entityName(this._config.entity);
+    if (needsStandardMowerView(mower)) return this._renderStandardMower(mower, title);
     const layout = this._config.layout || "default";
     if (layout === "tile") return this._renderTileCard(mower, title);
     const subtitle = this._entityState(this._config.status_entity) || this._friendlyMowerState(mower.state);
@@ -1038,9 +1041,12 @@ export class LawnMowerCard extends LitElement {
       coverageLabel: coverage.label,
       nextRun,
       area: coverage.area,
+      remainingMinutes: mower.state === "mowing" && this._config.show_mowing_estimate !== false
+        ? remainingMinutes(coverage.area, mower.attributes.mowing_time) : undefined,
       mowingMapPath: scenePath,
       taskHistoryPath: historyPath(mower.attributes.task_history_api_path),
       seasonSources: season,
+      scheduleOutcomes: mower.attributes.recent_scheduled_runs,
       mapBackground: this._config.map_background,
       mowerEntityId: this._config.entity,
       worldTiles: worldTileConfig(this._config),
@@ -1232,6 +1238,44 @@ export class LawnMowerCard extends LitElement {
     return this._config?.layout === "hero"
       ? this._heroView === "camera"
       : this._shownStandardMedia === "camera";
+  }
+
+  /** Keep standard HA controls independent of the optional dashboard schema. */
+  private _renderStandardMower(mower: HassEntity, title: string) {
+    const busy = Boolean(this._mutationInFlight);
+    const feedback = this._actionFeedback;
+    const keepTask = this._taskPreservingDockAction();
+    const controls = [
+      { feature: LawnMowerFeature.START_MOWING,
+        label: this._t(this._areaMenuShown(mower) ? "custom.cancel" : "action.start"),
+        enabled: this._canStart(mower.state) && this._standardTargetAvailable(mower),
+        run: () => this._requestStart() },
+      { feature: LawnMowerFeature.PAUSE, label: this._t("action.pause"),
+        enabled: this._canPause(mower.state), run: () => this._pauseMowing() },
+      { feature: LawnMowerFeature.STOP, label: this._t("action.stop"),
+        enabled: this._canStop(mower.state), run: () => this._stopMowing() },
+      ...(keepTask ? [{ feature: undefined, label: keepTask.label,
+        enabled: true, run: () => keepTask.handler() }] : []),
+      { feature: undefined, label: this._t("action.cancelTask"),
+        enabled: this._showsDedicatedCancelAction() && mowerCanCancelTask(mower),
+        run: () => this._requestCancelCurrentTask() },
+      { feature: LawnMowerFeature.DOCK, label: this._dockActionLabel(mower),
+        enabled: this._canDock(mower), run: () => this._dockMower() },
+    ].filter(({ feature, enabled }) => enabled && (feature === undefined ||
+      (feature === LawnMowerFeature.STOP
+        ? mowerAdvertisesFeature(mower, feature) : mowerSupportsFeature(mower, feature))));
+    return html`<ha-card lang=${this._locale}><div class="wrap">
+      <strong>${title} · ${this._friendlyMowerState(mower.state)}</strong>
+      <div role="status">${this._t("card.updateRequired")}</div>
+      ${this._config?.show_default_actions !== false && controls.length ? html`<div class="actions">
+        ${controls.map(control => html`<button type="button" ?disabled=${busy}
+          @click=${control.run}>${control.label}</button>`)}
+      </div>` : nothing}
+      ${this._cancelTaskConfirmationOpen && this._showsDedicatedCancelAction() && mowerCanCancelTask(mower)
+        ? this._renderCancelTaskConfirmation()
+        : this._standardTargetAvailable(mower) ? this._renderAreaStartMenu() : nothing}
+      ${feedback ? html`<div role=${feedback.error ? "alert" : "status"}>${feedback.message}</div>` : nothing}
+    </div></ha-card>`;
   }
 
   /** One row for Sections grids: state or the reason it stopped, and the one next action. */
@@ -1759,9 +1803,9 @@ export class LawnMowerCard extends LitElement {
         }, Boolean(this._mutationInFlight), this._t, this._locale, this.hass) : nothing}
       ${customFirst ? inlineContent : nothing}
       ${schedules.length ? renderSchedulePanel(
-        schedules.map(control => ({ ...control, available: control.available && !Boolean(this._mutationInFlight) })),
+        schedules,
         (entityId, enabled) => this._toggleSwitch(entityId, enabled), this._t,
-        this._renderWeekPlan(schedules, automation),
+        this._renderWeekPlan(schedules, automation), Boolean(this._mutationInFlight),
       ) : this._weekPlanHasRuns([], automation) ? html`
         <!-- Without native plans, the automation's own starts still make a week. -->
         <section class="schedule-panel">
@@ -2348,6 +2392,10 @@ export class LawnMowerCard extends LitElement {
     if (!this._cancelTaskConfirmationOpen) {
       return this._renderCustomConfirmation();
     }
+    return this._renderCancelTaskConfirmation();
+  }
+
+  private _renderCancelTaskConfirmation() {
     return html`<lawn-mower-action-confirmation
       .message=${this._t("action.cancelTaskConfirm")}
       .locale=${this._locale}
@@ -4170,6 +4218,15 @@ export class LawnMowerCard extends LitElement {
         : this._t("action.dock");
   }
 
+  private _standardTargetAvailable(mower: HassEntity): boolean {
+    // The fallback cannot display or validate integration-specific targets.
+    const selectorId = resolvedMowerCompanionEntity(
+      this.hass.states, mower.entity_id, this.hass.entities, "select", "mowing_action",
+    );
+    return standardStartAllowed(mower, selectorId ? this.hass.states[selectorId] : undefined)
+      && !this._multiZoneCandidateContext() && this._canStartSelectedTarget();
+  }
+
   /** Mowers with a choice of areas get the Start menu; others start right away. */
   private _requestStart(action?: LawnMowerActionConfig): void | Promise<void> {
     this._patrolMenu = undefined;
@@ -4181,7 +4238,9 @@ export class LawnMowerCard extends LitElement {
     if (!config) return;
     const mower = this.hass.states[config.entity];
     if (!mower || this._mutationInFlight || !this._canStart(mower.state) ||
-        !mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) || !this._canStartSelectedTarget()) return;
+        !mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) ||
+        !(needsStandardMowerView(mower) ? this._standardTargetAvailable(mower) : this._canStartSelectedTarget())) return;
+    if (config.layout === "tile") return this._startMowing();
     const control = this._areaStartControl();
     if (!control) return this._startMowing();
     this._pendingCustomAction = undefined;
@@ -4208,7 +4267,7 @@ export class LawnMowerCard extends LitElement {
       this._areaMenuContext &&
       this._canStart(mower.state) &&
       mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) &&
-      this._canStartSelectedTarget() &&
+      (needsStandardMowerView(mower) ? this._standardTargetAvailable(mower) : this._canStartSelectedTarget()) &&
       areaStartContextMatches(this._areaMenuContext, this._config, this.hass.states, this._areaStartControl())
     );
   }

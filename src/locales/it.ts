@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const it = {
+  "history.newer": "Sessione più recente",
+  "history.older": "Sessione precedente",
+  "history.month": "Ultimi 30 giorni",
+  "history.loaded": "Sessioni caricate",
+  "history.insights": "Analisi della sessione",
+  "history.stops": "Soste di ricarica osservate",
+  "history.plan": "Avvio programmato",
+  "history.repeat": "Foto {photo} · sessioni precedenti qui: {count}",
+  "history.changes": "Modifiche dal",
+  "schedule.sameStart": "Un’altra attività inizia alla stessa ora",
+  "mowingMap.estimate": "Circa {minutes} min rimanenti",
+  "editor.estimate": "Mostra il tempo di taglio residuo stimato",
+  "card.updateRequired": "Aggiorna l’integrazione e la scheda del tosaerba, poi ricarica la dashboard.",
+  "editor.noCamera": "Il tosaerba segnala che non supporta la fotocamera.",
   "history.batteryAboveUsual": "Consumo di batteria per metro quadrato superiore del {value} rispetto ai tagli comparabili.",
   "editor.mapTrailColor": "Colore del percorso in tempo reale",
   "editor.mapZoneLabelColor": "Colore delle etichette delle zone",

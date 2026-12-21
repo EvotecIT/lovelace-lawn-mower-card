@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const uk = {
+  "history.newer": "Новіший сеанс",
+  "history.older": "Старіший сеанс",
+  "history.month": "Останні 30 днів",
+  "history.loaded": "Завантажені сеанси",
+  "history.insights": "Аналіз косіння",
+  "history.stops": "Зафіксовані зупинки на заряджання",
+  "history.plan": "Запуск за розкладом",
+  "history.repeat": "Фото {photo} · попередніх сеансів тут: {count}",
+  "history.changes": "Зміни від",
+  "schedule.sameStart": "Інше завдання починається в цей самий час",
+  "mowingMap.estimate": "Залишилося близько {minutes} хв",
+  "editor.estimate": "Показати приблизний залишок часу косіння",
+  "card.updateRequired": "Оновіть інтеграцію й картку косарки та перезавантажте панель.",
+  "editor.noCamera": "Косарка повідомляє, що не підтримує камеру.",
   "history.batteryAboveUsual": "Витрата заряду на квадратний метр на {value} вища за звичайну для подібних косінь.",
   "editor.mapTrailColor": "Колір поточного маршруту",
   "editor.mapZoneLabelColor": "Колір назв зон",

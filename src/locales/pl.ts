@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const pl = {
+  "history.newer": "Nowsze koszenie",
+  "history.older": "Starsze koszenie",
+  "history.month": "Ostatnie 30 dni",
+  "history.loaded": "Wczytane koszenia",
+  "history.insights": "Analiza koszenia",
+  "history.stops": "Zaobserwowane przerwy na ładowanie",
+  "history.plan": "Start z harmonogramu",
+  "history.repeat": "Zdjęcie {photo} · wcześniejsze koszenia w tym miejscu: {count}",
+  "history.changes": "Zmiany od",
+  "schedule.sameStart": "Inne zadanie zaczyna się o tej samej porze",
+  "mowingMap.estimate": "Pozostało około {minutes} min",
+  "editor.estimate": "Pokaż szacowany pozostały czas koszenia",
+  "card.updateRequired": "Zaktualizuj integrację kosiarki i kartę, a potem odśwież pulpit.",
+  "editor.noCamera": "Kosiarka zgłasza brak obsługi kamery.",
   "history.batteryAboveUsual": "Zużycie baterii na metr kwadratowy było o {value} wyższe niż zwykle przy podobnych koszeniach.",
   "editor.mapTrailColor": "Kolor bieżącej trasy",
   "editor.mapZoneLabelColor": "Kolor nazw stref",

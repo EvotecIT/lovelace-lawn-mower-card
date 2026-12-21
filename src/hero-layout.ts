@@ -45,10 +45,12 @@ export type HeroLayoutModel = {
   coverage?: string;
   nextRun?: string;
   coverageLabel?: string;
+  remainingMinutes?: number;
   area?: MowingAreaProgress;
   mowingMapPath?: string;
   taskHistoryPath?: string;
   seasonSources?: SeasonSources;
+  scheduleOutcomes?: unknown;
   mapBackground?: string;
   /** Mower entity for map services such as set_georeference. */
   mowerEntityId?: string;

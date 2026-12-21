@@ -5,6 +5,8 @@ import type { HassEntity } from "../src/card-config.ts";
 import {
   LawnMowerFeature,
   mowerAdvertisesFeature,
+  needsStandardMowerView,
+  standardStartAllowed,
   mowerSupportsFeature,
 } from "../src/mower-capabilities.ts";
 
@@ -67,4 +69,30 @@ test("legacy custom mower entities without metadata retain existing controls", (
   );
   assert.equal(mowerSupportsFeature(legacy, LawnMowerFeature.PAUSE), true);
   assert.equal(mowerSupportsFeature(legacy, LawnMowerFeature.DOCK), true);
+});
+
+test("an unknown dashboard schema preserves native feature flags", () => {
+  const entity = mower(LawnMowerFeature.PAUSE | LawnMowerFeature.DOCK);
+  assert.equal(needsStandardMowerView(entity), false);
+  entity.attributes.mower_dashboard_schema = 1;
+  assert.equal(needsStandardMowerView(entity), false);
+  entity.attributes.mower_dashboard_schema = 2;
+  assert.equal(needsStandardMowerView(entity), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.PAUSE), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.DOCK), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.START_MOWING), false);
+});
+
+test("standard start requires both target sources to allow whole-area mowing", () => {
+  const entity = mower(1);
+  assert.equal(standardStartAllowed(entity), true);
+  const selector = (state: string) => ({ ...entity, entity_id: "select.garden_mowing_action", state });
+  for (const state of ["Zone", "Spot", "Edge", "unknown", "unavailable", ""]) {
+    assert.equal(standardStartAllowed(entity, selector(state)), false);
+  }
+  assert.equal(standardStartAllowed(entity, selector("All area")), true);
+  for (const action of ["zone", "edge", "spot"]) {
+    entity.attributes.selected_mowing_action = action;
+    assert.equal(standardStartAllowed(entity, selector("All area")), false);
+  }
 });

@@ -29,6 +29,10 @@ export class CustomizationEditor extends LitElement {
     .row-actions button { min-height:44px; }
     button:disabled { opacity:.4; cursor:default; }
     button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+    .accents { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .accents button { min-width:40px; min-height:40px; border-radius:20px; padding:5px; }
+    .accents span { display:block; width:26px; height:26px; border-radius:50%; margin:auto; }
+    .accents [aria-pressed=true] { outline:2px solid currentColor; }
     button.danger { color:var(--error-color,#b83d3d); }
     .section-order { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
     .section-order label { display:flex; gap:8px; align-items:center; min-width:0; }
@@ -90,6 +94,12 @@ export class CustomizationEditor extends LitElement {
       ${config.appearance ? html`<span class="hint">${this.t("appearance.hint")}</span>
         <details><summary>${this.t("appearance.advanced")}</summary><div class="detail-fields">
           ${this.textField(this.t("appearance.accent"), config.accent_color, value => { const next={...config}; if (!value) delete next.accent_color; else next.accent_color=value; this.change(next); })}
+          <div class="accents" role="group" aria-label=${this.t("appearance.accent")}>
+            ${["#237749", "#007f87", "#1564bf", "#6754ca", "#b14726"].map(color => html`<button type="button"
+              aria-pressed=${String(typeof config.accent_color === "string" && config.accent_color.trim().toLowerCase() === color)} aria-label=${color} title=${color}
+              @click=${() => this.change({ ...config, accent_color: color })}><span style=${`background:${color}`}></span></button>`)}
+            <button type="button" @click=${() => { const next = {...config}; delete next.accent_color; this.change(next); }}>${this.t("custom.followTheme")}</button>
+          </div>
           <span class="hint">${this.t("appearance.accentHint")}</span>
           ${this.numberField("appearance.radius", "corner_radius", 0, 32)}
           ${this.select(this.t("appearance.shadow"), config.card_shadow || "preset", [["preset", this.t("appearance.presetDefault")], ["theme", this.t("custom.followTheme")], ["none", this.t("appearance.none")], ["soft", this.t("appearance.soft")]], value => { const next={...config}; if(value === "preset") delete next.card_shadow; else next.card_shadow=value as LawnMowerCardConfig["card_shadow"]; this.change(next); })}

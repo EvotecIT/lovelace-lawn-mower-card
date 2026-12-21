@@ -12,6 +12,7 @@ import {
   resolvedMowerCompanionEntity,
   resolvedMowerInteractiveMapEntity,
   resolvedMowerLiveVideoEntity,
+  featureCapabilityState,
 } from "./card-logic";
 import {
   normalizeHeroImagePosition,
@@ -98,7 +99,8 @@ export class LawnMowerCardEditor extends LitElement {
           config.camera_entity,
           "camera_entity",
           "camera.my_mower_live_video",
-          this._t("editor.videoCameraHint"),
+          featureCapabilityState(this.hass?.states[config.entity], "camera_hardware") === "unsupported"
+            ? this._t("editor.noCamera") : this._t("editor.videoCameraHint"),
           ["camera"],
         )}
         ${this._field(
@@ -316,6 +318,7 @@ export class LawnMowerCardEditor extends LitElement {
                 @change=${(event: Event) => this._dashboardPanelChanged(panel, (event.currentTarget as HTMLInputElement).checked)} />
             </label>`)}
           </div>` : nothing}
+        ${this._toggle(this._t("editor.estimate"), config.show_mowing_estimate ?? true, "show_mowing_estimate")}
         ${config.hero_layout !== "dashboard" ? html`
           ${this._toggle(
             this._t("editor.showHeroLabel"),
@@ -484,6 +487,7 @@ export class LawnMowerCardEditor extends LitElement {
       | "show_map"
       | "show_point_cloud"
       | "show_hero_label"
+      | "show_mowing_estimate"
       | "show_default_actions"
       | "show_helper_actions"
       | "show_patrol_actions"
@@ -687,6 +691,7 @@ export class LawnMowerCardEditor extends LitElement {
       | "show_map"
       | "show_point_cloud"
       | "show_hero_label"
+      | "show_mowing_estimate"
       | "show_default_actions"
       | "show_helper_actions"
       | "show_patrol_actions"

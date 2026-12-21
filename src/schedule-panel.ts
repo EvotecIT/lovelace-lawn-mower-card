@@ -1,6 +1,6 @@
 import { css, html, type TemplateResult } from "lit";
 
-import type { ScheduleControl } from "./schedule-controls";
+import { conflictingSchedules, type ScheduleControl } from "./schedule-controls";
 import type { Translator } from "./localization";
 
 export const schedulePanelStyles = css`
@@ -111,7 +111,9 @@ export function renderSchedulePanel(
   t: Translator,
   /** What the plans add up to over the next days, shown above the plans. */
   overview?: unknown,
+  busy = false,
 ): TemplateResult {
+  const conflicts = conflictingSchedules(controls);
   const showMapLabels = new Set(
     controls.map((control) => control.mapLabel).filter(Boolean),
   ).size > 1;
@@ -133,6 +135,8 @@ export function renderSchedulePanel(
             <div class="schedule-row">
               <div>
                 <div class="schedule-name">${control.label}</div>
+                ${conflicts.has(control.entityId) ? html`<div class="schedule-detail">
+                  <ha-icon icon="mdi:calendar-alert"></ha-icon> ${t("schedule.sameStart")}</div>` : undefined}
                 ${timing
                   ? html`<div class="schedule-detail">${timing}</div>`
                   : undefined}
@@ -145,7 +149,7 @@ export function renderSchedulePanel(
                   state: t(control.enabled ? "common.enabled" : "common.disabled"),
                 })}
                 aria-checked=${String(control.enabled)}
-                ?disabled=${!control.available}
+                ?disabled=${busy || !control.available}
                 @click=${() => onToggle(control.entityId, control.enabled)}
               ></button>
             </div>

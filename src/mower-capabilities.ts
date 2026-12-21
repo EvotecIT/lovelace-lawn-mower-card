@@ -42,3 +42,16 @@ export function mowerAdvertisesFeature(
   const features = supportedFeatures(entity);
   return features !== undefined && (features & feature) === feature;
 }
+
+/** Older and generic entities have no schema and retain their configured layout. */
+export function needsStandardMowerView(entity: HassEntity): boolean {
+  const schema = entity.attributes.mower_dashboard_schema;
+  return schema !== undefined && schema !== 1;
+}
+
+/** A standard start cannot carry a zone, edge or spot selection. */
+export function standardStartAllowed(mower: HassEntity, selector?: HassEntity): boolean {
+  const action = mower.attributes.selected_mowing_action;
+  return (action === undefined || action === "all_area") &&
+    (!selector || /^all[ _]area$/i.test(selector.state.trim()));
+}

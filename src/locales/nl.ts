@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const nl = {
+  "history.newer": "Nieuwere maaibeurt",
+  "history.older": "Eerdere maaibeurt",
+  "history.month": "Afgelopen 30 dagen",
+  "history.loaded": "Geladen maaibeurten",
+  "history.insights": "Maaianalyse",
+  "history.stops": "Waargenomen laadstops",
+  "history.plan": "Start volgens schema",
+  "history.repeat": "Foto {photo} · eerdere maaibeurten hier: {count}",
+  "history.changes": "Wijzigingen sinds",
+  "schedule.sameStart": "Een andere taak begint op hetzelfde tijdstip",
+  "mowingMap.estimate": "Nog ongeveer {minutes} min",
+  "editor.estimate": "Geschatte resterende maaitijd tonen",
+  "card.updateRequired": "Werk de maaierintegratie en kaart bij en herlaad het dashboard.",
+  "editor.noCamera": "Deze maaier meldt dat camera’s niet worden ondersteund.",
   "history.batteryAboveUsual": "Per vierkante meter is {value} meer accu verbruikt dan gebruikelijk bij vergelijkbare maaibeurten.",
   "editor.mapTrailColor": "Kleur van het live spoor",
   "editor.mapZoneLabelColor": "Kleur van zonelabels",

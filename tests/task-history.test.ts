@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historyDays, historySummary, historyDirection, historyPreferenceRows, historyMapBounds, historyPath, readHistoryDetail, readHistoryList } from "../src/task-history-logic.ts";
+import { scheduleHistory, historyDays, historySummary, historyDirection, historyPreferenceRows, historyMapBounds, historyPath, readHistoryDetail, readHistoryList } from "../src/task-history-logic.ts";
 import { availableHeroViews, resolveHeroView, tabColumns } from "../src/hero-views.ts";
 import { fetchPrivateApi } from "../src/private-api.ts";
 
@@ -139,4 +139,31 @@ test("tasks are grouped under their local day, newest first, with totals for the
 
 test("view tabs keep five views in one row and split six evenly", () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(tabColumns), [1, 2, 3, 4, 5, 3]);
+});
+test("insights bind repeated locations to validated pins and ignore malformed observations", () => {
+  const input = { ...detail(), map_revision: id, obstacle_photo_pins: [[0, 100, 200]],
+    insights: { charging_stops: 0, scheduled_start: "bad", zone: 4,
+      repeated_photos: [[0, 2], [1, 4], [0, -1]], changes: { efficient_mode: [1, 2], mowing_height_cm: [4, 5] },
+      zone_rates: [[task.started_at, 9.71], [task.started_at, -1], [null, 8]] } };
+  const info = readHistoryDetail(input, path, id).insights;
+  assert.equal(info.stops, 0);
+  assert.equal(info.scheduled, null);
+  assert.deepEqual(info.repeated, [[0, 2]]);
+  assert.deepEqual(info.rates, [[task.started_at, 9.71]]);
+  assert.deepEqual(info.settings, [["mowing_height_cm", 4, 5]]);
+  assert.equal(readHistoryDetail(detail(), path, id).insights.stops, null);
+});
+
+test("thirty days includes last fortnight but excludes old reports", () => {
+  const now = new Date(2026, 8, 30, 12);
+  const runs = [0, 14, 31].map(days => ({ ...task, started_at: now.getTime()/1000 - days*86400 }));
+  assert.equal(historySummary(runs, now, 7).runs, 1);
+  assert.equal(historySummary(runs, now, 30).runs, 2);
+});
+
+test("schedule history shows missed starts without a task and omits untrusted detail", () => {
+  const row = { status:"skipped", reason:"low_battery", observed_at:"2026-01-01T00:00:00Z", detail:"private" };
+  assert.deepEqual(scheduleHistory([row, {...row, status:"other"}, {...row,reason:"private text"}]),
+    [{ at:1767225600, status:"skipped", reason:"low_battery" }]);
+  assert.equal(scheduleHistory(Array(8).fill(row)).length,5);
 });

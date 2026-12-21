@@ -89,3 +89,10 @@ test("custom summary values and visibility conditions react to unrelated garden 
   assert.equal(mowerHassChanged(old,next,{ ...config, tiles:[{entity:"sensor.other",visibility}] }),true);
   assert.equal(mowerHassChanged(old,next,{ ...config, actions:[{type:"pause",visibility}] }),true);
 });
+
+test("session changes invalidate retained media with identical entity states", () => {
+  const old = { ...base(), connection: {}, user: { id: "one", is_admin: false } };
+  assert.equal(mowerHassChanged(old, { ...old, connection: {} }, config), true);
+  assert.equal(mowerHassChanged(old, { ...old, user: { ...old.user, id: "two" } }, config), true);
+  assert.equal(mowerHassChanged(old, { ...old, user: { ...old.user } }, config), false);
+});

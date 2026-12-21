@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const es = {
+  "history.newer": "Sesión más reciente",
+  "history.older": "Sesión anterior",
+  "history.month": "Últimos 30 días",
+  "history.loaded": "Sesiones cargadas",
+  "history.insights": "Análisis de la sesión",
+  "history.stops": "Paradas de carga observadas",
+  "history.plan": "Inicio programado",
+  "history.repeat": "Foto {photo} · sesiones anteriores aquí: {count}",
+  "history.changes": "Cambios desde",
+  "schedule.sameStart": "Otra tarea empieza a la misma hora",
+  "mowingMap.estimate": "Quedan unos {minutes} min",
+  "editor.estimate": "Mostrar el tiempo de corte restante estimado",
+  "card.updateRequired": "Actualiza la integración y la tarjeta del cortacésped y vuelve a cargar el panel.",
+  "editor.noCamera": "El cortacésped indica que no admite cámara.",
   "history.batteryAboveUsual": "El consumo de batería por metro cuadrado fue un {value} superior al habitual en recorridos comparables.",
   "editor.mapTrailColor": "Color del recorrido en directo",
   "editor.mapZoneLabelColor": "Color del nombre de las zonas",

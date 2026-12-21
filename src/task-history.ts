@@ -1,10 +1,11 @@
 import { LitElement, html, nothing, svg, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { HomeAssistant } from "./card-config";
-import { createTranslator, mowerNumberFormat, orderedHistoryDate, type SupportedLocale } from "./localization";
+import { automationReason } from "./mowing-automation";
+import { type TranslationKey, createTranslator, mowerNumberFormat, orderedHistoryDate, type SupportedLocale } from "./localization";
 import { fetchPrivateApi } from "./private-api";
 import {
-  historyMapBounds, historyPath, readHistoryDetail, readHistoryList,
+  scheduleHistory, historyMapBounds, historyPath, readHistoryDetail, readHistoryList,
   historyDirection, historyPreferenceRows, historyDays, historySummary,
   type HistoryTask, type HistoryDetail, type HistoryDay,
 } from "./task-history-logic";
@@ -16,6 +17,7 @@ import { readSeason, seasonStart, type Season, type SeasonMetric, type SeasonSou
 @customElement("lawn-mower-task-history")
 export class LawnMowerTaskHistory extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
+  @property({ attribute: false }) public scheduleOutcomes?: unknown;
   @property() public path?: string;
   @property({ type: Boolean }) public active = false;
   @property({ attribute: false }) public locale: SupportedLocale = "en";
@@ -24,6 +26,7 @@ export class LawnMowerTaskHistory extends LitElement {
   private _seasonState: "idle" | "loading" | "done" = "idle";
   private _seasonGeneration = 0;
   @state() private _cached = false;
+  @state() private _days = 7;
   @state() private _tasks: HistoryTask[] = [];
   @state() private _selected?: HistoryTask;
   @state() private _detail?: HistoryDetail;
@@ -246,13 +249,29 @@ export class LawnMowerTaskHistory extends LitElement {
     if (!this.active) return nothing;
     if (!historyPath(this.path)) return this._renderSeasonOnly();
     const task = this._selected, detail = this._detail;
+    const outcomes = scheduleHistory(this.scheduleOutcomes);
+    const runs = task ? historyDays(this._tasks, new Date()).flatMap(day => day.tasks) : [];
+    const index = runs.findIndex(run => run.id === task?.id);
     return html`<section aria-label=${this._t("history.title")} aria-busy=${this._status === "loading"}>
       <header>
         ${task ? html`<button class="back" @click=${this._back}><ha-icon icon="mdi:arrow-left"></ha-icon>${this._t("history.title")}</button>`
           : html`<div><h3 class="list-title" tabindex="-1">${this._t("history.title")}</h3><p>${this._t("history.latest")}</p></div>`}
+        ${index >= 0 && runs.length > 1 ? html`<div class="run-nav">
+          ${[-1, 1].map(step => {
+            const target = runs[index + step], label = this._t(step < 0 ? "history.newer" : "history.older");
+            return html`<button class="icon-button" ?disabled=${!target || this._status === "loading"}
+              aria-label=${label} title=${label} @click=${() => target && this._load(target)}>
+              <ha-icon icon=${step < 0 ? "mdi:chevron-left" : "mdi:chevron-right"}></ha-icon></button>`;
+          })}
+        </div>` : nothing}
         <button class="icon-button" aria-label=${this._t("pointCloud.refresh")} title=${this._t("pointCloud.refresh")}
           ?disabled=${this._status === "loading"} @click=${() => { if (!task) this._resetSeason(); void this._load(task, true); }}><ha-icon icon="mdi:refresh"></ha-icon></button>
       </header>
+      ${!task && outcomes.length ? html`<details class="panel insights">
+        <summary>${this._t("schedule.title")} · Home Assistant (${outcomes.length})</summary>
+        ${outcomes.map(row => html`<p><strong>${this._date(row.at)}</strong> ·
+          ${this._t(`automation.status.${row.status}` as TranslationKey)} — ${automationReason(row.reason, this._t)}</p>`)}
+      </details>` : nothing}
       ${(detail?.stale ?? this._cached) ? html`<p class="cache-note" role="status">${this._t("history.cached")}</p>` : nothing}
       ${this._status === "loading" ? html`<p class="message" role="status">${this._t("history.loading")}</p>`
         : this._status === "error" ? html`<div class="message" tabindex="-1" role="alert"><p>${this._t("history.error")}</p><button @click=${() => this._load(task, true)}>${this._t("pointCloud.tryAgain")}</button></div>`
@@ -263,11 +282,13 @@ export class LawnMowerTaskHistory extends LitElement {
   }
 
   private _renderList() {
-    const now = new Date(), summary = historySummary(this._tasks, now);
+    const now = new Date(), summary = historySummary(this._tasks, now, this._days);
     const time = new Intl.DateTimeFormat(this.locale, { timeStyle: "short", ...this._hourCycle });
     return html`${this._season ? this._renderSeason(this._season) : nothing}
-      ${summary.runs ? html`<div class="week-summary" aria-label=${this._t("history.lastWeek")}>
-        <span class="summary-label">${this._t("history.lastWeek")}</span>
+      ${this._tasks.length ? html`<div class="week-summary">
+        <div class="period">${[7, 30].map(days => html`<button aria-pressed=${String(this._days === days)}
+          @click=${() => { this._days = days; }}>${this._t(days === 7 ? "history.lastWeek" : "history.month")}</button>`)}</div>
+        <span class="summary-label">${this._t("history.loaded")}</span>
         <span><strong>${this._t("history.runs", { count: summary.runs })}</strong></span>
         ${summary.area ? html`<span>${summary.area.partial ? "≥ " : ""}${this._number(summary.area.value, "m²", 0)}</span>` : nothing}
         ${summary.minutes ? html`<span>${summary.minutes.partial ? "≥ " : ""}${this._minutes(summary.minutes.value)}</span>` : nothing}
@@ -365,6 +386,35 @@ export class LawnMowerTaskHistory extends LitElement {
     return mowerNumberFormat(this.locale, this.hass?.locale?.number_format, { style: "percent", maximumFractionDigits: digits }).format(points / 100);
   }
 
+  private _efficiency(value: number): string {
+    return this._t(value === 3 ? "history.rush" : value === 0 ? "option.standard"
+      : value === 1 ? "option.efficient" : "common.unknown");
+  }
+
+  private _renderInsights(detail: HistoryDetail) {
+    const { stops, scheduled, repeated, rates, zone, settings, previous } = detail.insights;
+    const peak = Math.max(1, ...rates.map(([, rate]) => rate));
+    const pace = detail.area_sqm && detail.duration_minutes ? detail.duration_minutes * 100 / detail.area_sqm : null;
+    if (!pace && stops === null && !scheduled && !repeated.length && !(zone && rates.length > 1)
+      && !(previous && settings.length)) return nothing;
+    return html`<details class="panel insights"><summary>${this._t("history.insights")}</summary>
+      ${pace && Number.isFinite(pace) ? html`<p>${this._t("history.perHundred", { value: this._minutes(pace) })}</p>` : nothing}
+      ${stops !== null ? html`<p>${this._t("history.stops")} · ${stops}</p>` : nothing}
+      ${scheduled ? html`<p>${this._t("history.plan")} · ${this._date(scheduled)} → ${this._badge(detail.result)}</p>` : nothing}
+      ${repeated.map(([index, count]) => html`<button ?disabled=${this._photoLoading}
+        @click=${() => this._loadPhoto(index, true)}>${this._t("history.repeat", { photo: index + 1, count })}</button>`)}
+      ${previous && settings.length ? html`<h4>${this._t("history.changes")} · ${this._date(previous)}</h4>
+        ${settings.map(([key, before, after]) => {
+          const height = key === "mowing_height_cm";
+          const format = (v: number) => height ? this._number(v, "cm", 1) : this._efficiency(v);
+          return html`<p>${this._t(height ? "planner.mowingHeight" : "planner.efficiency")} · ${format(before)} → ${format(after)}</p>`;
+        })}` : nothing}
+      ${zone && rates.length > 1 ? html`<h4>${this._t("common.zone")} ${zone} · ${this._t("history.perHundred", { value: this._t("hero.battery") })}</h4>
+        ${rates.map(([at, rate]) => html`<div class="rate"><span>${this._date(at)}</span>
+          <meter min="0" max=${peak} value=${rate} aria-hidden="true"></meter><strong>${this._percent(rate, 2)}</strong></div>`)}` : nothing}
+    </details>`;
+  }
+
   private _renderDetail(detail: HistoryDetail) {
     const battery = detail.battery, bounds = historyMapBounds(detail.features);
     const points = (data: [number, number][]) => data.map(([x, y]) => `${-x},${y}`).join(" ");
@@ -418,6 +468,7 @@ export class LawnMowerTaskHistory extends LitElement {
           detail.per_zone_settings ? this._t("history.zoneOverrides") : undefined,
         ].filter(Boolean).join(" · ")}</p>` : nothing}
       </section>
+      ${this._renderInsights(detail)}
       ${detail.zone_results.length ? html`<details class="panel"><summary>${this._t("common.zones")} (${detail.zone_results.length})</summary><ul class="zone-results">${detail.zone_results.map(([id, result]) => html`<li><span>${this._t("common.zone")} ${id}</span>${this._badge(result === 2 ? 1 : 2)}</li>`)}</ul></details>` : nothing}
       ${detail.faults.length ? html`<details class="panel"><summary>${this._t("history.faults")} (${detail.faults.length})</summary><ul>${detail.faults.map(([at, code]) => html`<li>${this._date(at)} · ${this._t("common.error")} ${code}</li>`)}</ul></details>` : nothing}
       ${detail.photo_paths.length ? html`<section class="panel"><h4>${this._t("hero.photos")} (${detail.photo_paths.length})</h4>
@@ -436,7 +487,7 @@ export class LawnMowerTaskHistory extends LitElement {
     const efficiency = settings.efficient_mode;
     const direction = historyDirection(settings);
     return html`<dl class="settings-values">${height !== null ? html`<div><dt>${this._t("planner.mowingHeight")}</dt><dd>${this._number(height, "cm")}</dd></div>` : nothing}
-      ${typeof efficiency === "number" ? html`<div><dt>${this._t("planner.efficiency")}</dt><dd>${efficiency === 3 ? this._t("history.rush") : this._t(efficiency === 0 ? "option.standard" : efficiency === 1 ? "option.efficient" : "common.unknown")}</dd></div>` : nothing}
+      ${typeof efficiency === "number" ? html`<div><dt>${this._t("planner.efficiency")}</dt><dd>${this._efficiency(efficiency)}</dd></div>` : nothing}
       ${settings.mowing_direction_mode !== undefined || settings.mowing_direction_degrees !== undefined ? html`<div><dt>${this._t("planner.directionMode")}</dt><dd>${this._t(direction.mode === 0 ? "option.none" : direction.mode === 1 ? "option.mowAtAngle" : direction.mode === 2 ? "option.checkerboard" : "common.unknown")}</dd></div>` : nothing}
       ${direction.degrees !== null ? html`<div><dt>${this._t("planner.direction")}</dt><dd>${this._number(direction.degrees, "°")}</dd></div>` : nothing}
       ${typeof settings.edge_mowing_walk_mode === "number" ? html`<div><dt>${this._t("planner.turningMethod")}</dt><dd>${this._t(settings.edge_mowing_walk_mode === 0 ? "option.lawnCare" : settings.edge_mowing_walk_mode === 1 ? "option.efficient" : "common.unknown")}</dd></div>` : nothing}</dl>`;

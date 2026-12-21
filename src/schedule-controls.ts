@@ -19,6 +19,26 @@ export type ScheduleControl = {
   taskCount?: number;
 };
 
+/** Compare exact enabled starts. Separate weekday/time summaries cannot be paired. */
+export function conflictingSchedules(controls: readonly ScheduleControl[]): Set<string> {
+  const starts = new Map<string, string>(), conflicts = new Set<string>();
+  for (const control of controls) {
+    if (!control.enabled || !control.available) continue;
+    for (const { weekday, startTime } of control.tasks ?? []) {
+      const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(startTime.trim());
+      if (!match || !weekday.trim()) continue;
+      const key = `${weekday.trim().toLowerCase()}-${Number(match[1])}:${match[2]}`;
+      const prior = starts.get(key);
+      if (prior) {
+        conflicts.add(prior);
+        conflicts.add(control.entityId);
+      }
+      starts.set(key, control.entityId);
+    }
+  }
+  return conflicts;
+}
+
 export function discoverScheduleControls(
   states: Record<string, ScheduleEntity>,
   mowerEntityId: string,
