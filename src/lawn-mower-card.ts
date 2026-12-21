@@ -113,6 +113,7 @@ import {
 import {
   LawnMowerFeature,
   mowerAdvertisesFeature,
+  needsStandardMowerView,
   mowerSupportsFeature,
 } from "./mower-capabilities";
 import {
@@ -694,16 +695,11 @@ export class LawnMowerCard extends LitElement {
       `;
     }
 
-    const schema = mower.attributes.mower_dashboard_schema;
-    if (schema !== undefined && schema !== 1) {
-      return html`<ha-card lang=${this._locale}><div class="wrap" role="status">
-        ${this._t("card.updateRequired")}</div></ha-card>`;
-    }
-
     const title =
       this._config.name ||
       this._friendlyName(mower) ||
       this._entityName(this._config.entity);
+    if (needsStandardMowerView(mower)) return this._renderStandardMower(mower, title);
     const layout = this._config.layout || "default";
     if (layout === "tile") return this._renderTileCard(mower, title);
     const subtitle = this._entityState(this._config.status_entity) || this._friendlyMowerState(mower.state);
@@ -1241,6 +1237,34 @@ export class LawnMowerCard extends LitElement {
     return this._config?.layout === "hero"
       ? this._heroView === "camera"
       : this._shownStandardMedia === "camera";
+  }
+
+  /** Keep standard HA controls independent of the optional dashboard schema. */
+  private _renderStandardMower(mower: HassEntity, title: string) {
+    const busy = Boolean(this._mutationInFlight);
+    const feedback = this._actionFeedback;
+    const controls = [
+      { feature: LawnMowerFeature.START_MOWING, label: this._t("action.start"),
+        enabled: this._canStart(mower.state),
+        run: () => this._runMowerAction("start", this._t("action.startMowing"), () =>
+          this.hass.callService("lawn_mower", "start_mowing", { entity_id: mower.entity_id })) },
+      { feature: LawnMowerFeature.PAUSE, label: this._t("action.pause"),
+        enabled: this._canPause(mower.state), run: () => this._pauseMowing() },
+      { feature: LawnMowerFeature.STOP, label: this._t("action.stop"),
+        enabled: this._canStop(mower.state), run: () => this._stopMowing() },
+      { feature: LawnMowerFeature.DOCK, label: this._t("action.dock"),
+        enabled: !["unknown", "unavailable", "docked"].includes(mower.state), run: () => this._dockMower() },
+    ].filter(({ feature, enabled }) => enabled && (feature === LawnMowerFeature.STOP
+      ? mowerAdvertisesFeature(mower, feature) : mowerSupportsFeature(mower, feature)));
+    return html`<ha-card lang=${this._locale}><div class="wrap">
+      <strong>${title} · ${this._friendlyMowerState(mower.state)}</strong>
+      <div role="status">${this._t("card.updateRequired")}</div>
+      ${this._config?.show_default_actions !== false && controls.length ? html`<div class="actions">
+        ${controls.map(control => html`<button type="button" ?disabled=${busy}
+          @click=${control.run}>${control.label}</button>`)}
+      </div>` : nothing}
+      ${feedback ? html`<div role=${feedback.error ? "alert" : "status"}>${feedback.message}</div>` : nothing}
+    </div></ha-card>`;
   }
 
   /** One row for Sections grids: state or the reason it stopped, and the one next action. */

@@ -5,6 +5,7 @@ import type { HassEntity } from "../src/card-config.ts";
 import {
   LawnMowerFeature,
   mowerAdvertisesFeature,
+  needsStandardMowerView,
   mowerSupportsFeature,
 } from "../src/mower-capabilities.ts";
 
@@ -67,4 +68,16 @@ test("legacy custom mower entities without metadata retain existing controls", (
   );
   assert.equal(mowerSupportsFeature(legacy, LawnMowerFeature.PAUSE), true);
   assert.equal(mowerSupportsFeature(legacy, LawnMowerFeature.DOCK), true);
+});
+
+test("an unknown dashboard schema preserves native feature flags", () => {
+  const entity = mower(LawnMowerFeature.PAUSE | LawnMowerFeature.DOCK);
+  assert.equal(needsStandardMowerView(entity), false);
+  entity.attributes.mower_dashboard_schema = 1;
+  assert.equal(needsStandardMowerView(entity), false);
+  entity.attributes.mower_dashboard_schema = 2;
+  assert.equal(needsStandardMowerView(entity), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.PAUSE), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.DOCK), true);
+  assert.equal(mowerSupportsFeature(entity, LawnMowerFeature.START_MOWING), false);
 });

@@ -42,3 +42,9 @@ export function mowerAdvertisesFeature(
   const features = supportedFeatures(entity);
   return features !== undefined && (features & feature) === feature;
 }
+
+/** Older and generic entities have no schema and retain their configured layout. */
+export function needsStandardMowerView(entity: HassEntity): boolean {
+  const schema = entity.attributes.mower_dashboard_schema;
+  return schema !== undefined && schema !== 1;
+}

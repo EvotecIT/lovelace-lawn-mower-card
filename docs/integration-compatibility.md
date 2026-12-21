@@ -107,3 +107,11 @@ history, and photos currently need the Dreame integration.
 Gardena mowers aren't supported by Home Assistant's Gardena Bluetooth
 integration. Whether Husqvarna's integration also covers Gardena-branded mowers
 isn't confirmed.
+
+### Dashboard version changes
+
+If a mower reports a dashboard data format this card cannot read, the card
+shows its name, state, update guidance and supported standard Home Assistant
+actions. This view respects `show_default_actions: false`. Update the integration
+and the card, then reload to restore dashboard features. Entities without a
+dashboard version keep their existing layouts.
