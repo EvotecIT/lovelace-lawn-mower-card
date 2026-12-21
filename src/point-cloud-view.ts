@@ -33,6 +33,8 @@ import type { PointCloudWorkerResult } from "./point-cloud-worker";
 import { createTranslator, type SupportedLocale, type TranslationKey } from "./localization";
 
 export type PointCloudHomeAssistant = {
+  connection?: unknown;
+  user?: { id?: string };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
   hassUrl(path: string): string;
 };
@@ -143,6 +145,7 @@ export class LawnMowerPointCloud extends LitElement {
       inset: 0;
     }
 
+    .viewport:focus-visible { outline:3px solid var(--mower-accent,var(--primary-color)); outline-offset:-4px; }
     .viewport canvas {
       display: block;
       width: 100%;
@@ -434,7 +437,10 @@ export class LawnMowerPointCloud extends LitElement {
     );
     return html`
       <div class="shell" lang=${this.locale} aria-label=${this._t("pointCloud.label")}>
-        <div class="viewport"></div>
+        <div class="viewport" role="group" aria-label=${this._t("pointCloud.label")}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Plus Minus Home"
+          tabindex=${this._status === "ready" && this.active ? 0 : -1}
+          @keydown=${this._navigate}></div>
         ${this._status === "idle"
           ? html`
               <div class="empty">
@@ -633,7 +639,10 @@ export class LawnMowerPointCloud extends LitElement {
   }
 
   protected updated(changedProperties: PropertyValues<this>): void {
-    if (changedProperties.has("path")) {
+    const previous = changedProperties.get("hass");
+    const sessionChanged = changedProperties.has("hass") && (
+      previous?.connection !== this.hass?.connection || previous?.user?.id !== this.hass?.user?.id);
+    if (changedProperties.has("path") || sessionChanged) {
       this._cancelRetry();
       this._cancelDownload();
       this._downloadProblem = undefined;
@@ -670,7 +679,7 @@ export class LawnMowerPointCloud extends LitElement {
       (this._status === "idle" ||
         (this._status === "error" && this._problem?.retryable !== false) ||
         (this._status === "ready" && (this._problem?.retryable === true || this._detailPending))) &&
-      (changedProperties.has("active") || changedProperties.has("path") ||
+      (sessionChanged || changedProperties.has("active") || changedProperties.has("path") ||
         (changedProperties.has("autoLoad") && this.autoLoad))
     ) {
       void this._load(false);
@@ -1023,6 +1032,24 @@ export class LawnMowerPointCloud extends LitElement {
     this._controls.update();
     this._renderScene();
   };
+
+  private _navigate(event: KeyboardEvent): void {
+    const controls = this._controls;
+    if (!this.active || !controls || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = Math.PI / 12;
+    switch (event.key) {
+      case "ArrowLeft": controls.rotateLeft(step); break;
+      case "ArrowRight": controls.rotateLeft(-step); break;
+      case "ArrowUp": controls.rotateUp(step); break;
+      case "ArrowDown": controls.rotateUp(-step); break;
+      case "+": case "=": controls.dollyIn(0.8); break;
+      case "-": controls.dollyOut(0.8); break;
+      case "Home": this._resetView(); break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   private _resetView = (): void => {
     this._fitView();

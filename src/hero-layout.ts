@@ -45,6 +45,7 @@ export type HeroLayoutModel = {
   coverage?: string;
   nextRun?: string;
   coverageLabel?: string;
+  remainingMinutes?: number;
   area?: MowingAreaProgress;
   mowingMapPath?: string;
   taskHistoryPath?: string;

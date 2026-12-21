@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const fr = {
+  "history.newer": "Tonte plus récente",
+  "history.older": "Tonte plus ancienne",
+  "history.month": "30 derniers jours",
+  "history.loaded": "Tontes chargées",
+  "history.insights": "Analyse de la tonte",
+  "history.stops": "Arrêts de charge observés",
+  "history.plan": "Départ programmé",
+  "history.repeat": "Photo {photo} · passages précédents ici : {count}",
+  "history.changes": "Changements depuis",
+  "schedule.sameStart": "Une autre tâche commence à la même heure",
+  "mowingMap.estimate": "Environ {minutes} min restantes",
+  "editor.estimate": "Afficher le temps de tonte restant estimé",
+  "card.updateRequired": "Mettez à jour l’intégration et la carte de la tondeuse, puis rechargez le tableau de bord.",
+  "editor.noCamera": "La tondeuse indique que la caméra est incompatible.",
   "history.batteryAboveUsual": "Consommation de batterie par mètre carré supérieure de {value} à celle des tontes comparables.",
   "editor.mapTrailColor": "Couleur du trajet en direct",
   "editor.mapZoneLabelColor": "Couleur du nom des zones",

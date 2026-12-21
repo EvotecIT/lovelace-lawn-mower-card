@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const ru = {
+  "history.newer": "Более новый сеанс",
+  "history.older": "Более ранний сеанс",
+  "history.month": "Последние 30 дней",
+  "history.loaded": "Загруженные сеансы",
+  "history.insights": "Анализ кошения",
+  "history.stops": "Замеченные остановки на зарядку",
+  "history.plan": "Запуск по расписанию",
+  "history.repeat": "Фото {photo} · прошлых сеансов здесь: {count}",
+  "history.changes": "Изменения с",
+  "schedule.sameStart": "Другая задача начинается в это же время",
+  "mowingMap.estimate": "Осталось около {minutes} мин",
+  "editor.estimate": "Показать примерное оставшееся время кошения",
+  "card.updateRequired": "Обновите интеграцию и карточку косилки и перезагрузите панель.",
+  "editor.noCamera": "Косилка сообщает, что камера не поддерживается.",
   "history.batteryAboveUsual": "Расход заряда на квадратный метр на {value} выше обычного для сопоставимых покосов.",
   "editor.mapTrailColor": "Цвет текущего маршрута",
   "editor.mapZoneLabelColor": "Цвет названий зон",

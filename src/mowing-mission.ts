@@ -6,6 +6,7 @@ import type { MowingAreaProgress } from "./mowing-progress";
 export function renderMowingMission(model: {
   t: Translator; locale: SupportedLocale; battery?: string; progress?: string;
   progressLabel?: string; coverage?: string; coverageLabel?: string;
+  remainingMinutes?: number;
   area?: MowingAreaProgress; showBattery?: boolean;
 }) {
   const { t, area } = model;
@@ -24,7 +25,8 @@ export function renderMowingMission(model: {
       ${area ? html`
         <div class="mowing-progress-label"><span>${t("mowingMap.reportedArea")}</span>
           <strong>${format.format(area.percent)}% <span>· ${areaValue(area.total)}</span></strong></div>
-        <progress max="100" .value=${area.percent} aria-label=${t("mowingMap.reportedArea")}></progress>` : nothing}
+        <progress max="100" .value=${area.percent} aria-label=${t("mowingMap.reportedArea")}></progress>
+        ${model.remainingMinutes ? html`<div class="mowing-progress-label">${t("mowingMap.estimate", { minutes: model.remainingMinutes })}</div>` : nothing}` : nothing}
     </section>`;
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mowingAreaProgress } from "../src/mowing-progress.ts";
+import { remainingMinutes, mowingAreaProgress } from "../src/mowing-progress.ts";
 
 const area = (state: string, attributes: Record<string, unknown> = {}) => ({
   entity_id: "sensor.area", state, attributes: { unit_of_measurement: "m²", ...attributes },
@@ -25,4 +25,12 @@ test("cached, invalid, differently scoped or incompatible totals never produce r
   assert.equal(mowingAreaProgress(area("0"), area("0")), undefined);
   assert.equal(mowingAreaProgress(area("10"), undefined), undefined);
   assert.equal(mowingAreaProgress(area("25", { task_id: 9 }), area("100", { task_id: 9 }))?.percent, 25);
+});
+
+test("remaining time requires enough current progress and numeric elapsed minutes", () => {
+  const progress = mowingAreaProgress(area("25"),area("100"));
+  assert.equal(remainingMinutes(progress,10),30);
+  for (const value of [0,4,"5",null,Infinity]) assert.equal(remainingMinutes(progress,value),undefined);
+  assert.equal(remainingMinutes(mowingAreaProgress(area("9"),area("100")),10),undefined);
+  assert.equal(remainingMinutes(mowingAreaProgress(area("100"),area("100")),10),undefined);
 });

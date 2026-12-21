@@ -12,6 +12,20 @@ export type PluralMessage = Readonly<{
 export type TranslationMessage = string | PluralMessage;
 
 export const en = {
+  "history.newer": "Newer run",
+  "history.older": "Older run",
+  "history.month": "Last 30 days",
+  "history.loaded": "Loaded runs",
+  "history.insights": "Run insights",
+  "history.stops": "Observed charging stops",
+  "history.plan": "Schedule start",
+  "history.repeat": "Photo {photo} · earlier runs here: {count}",
+  "history.changes": "Changes since",
+  "schedule.sameStart": "Same start time as another task",
+  "mowingMap.estimate": "About {minutes} min left",
+  "editor.estimate": "Show estimated mowing time left",
+  "card.updateRequired": "Update the mower integration and card, then reload the dashboard.",
+  "editor.noCamera": "This mower reports no camera support.",
   "history.batteryAboveUsual": "{value} more battery per square metre than usual for comparable runs.",
   "editor.mapTrailColor": "Live trail color",
   "editor.mapZoneLabelColor": "Zone label color",

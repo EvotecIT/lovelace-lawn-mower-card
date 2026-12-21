@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const de = {
+  "history.newer": "Neuerer Einsatz",
+  "history.older": "Älterer Einsatz",
+  "history.month": "Letzte 30 Tage",
+  "history.loaded": "Geladene Einsätze",
+  "history.insights": "Auswertung",
+  "history.stops": "Beobachtete Ladestopps",
+  "history.plan": "Zeitplanstart",
+  "history.repeat": "Foto {photo} · frühere Einsätze hier: {count}",
+  "history.changes": "Änderungen seit",
+  "schedule.sameStart": "Gleicher Start wie eine andere Aufgabe",
+  "mowingMap.estimate": "Noch etwa {minutes} Min.",
+  "editor.estimate": "Geschätzte Restmähzeit anzeigen",
+  "card.updateRequired": "Mäherintegration und Karte aktualisieren und Dashboard neu laden.",
+  "editor.noCamera": "Dieser Mäher meldet keine Kameraunterstützung.",
   "history.batteryAboveUsual": "Pro Quadratmeter wurde {value} mehr Akku verbraucht als bei vergleichbaren Läufen üblich.",
   "editor.mapTrailColor": "Farbe der Live-Spur",
   "editor.mapZoneLabelColor": "Farbe der Zonenbeschriftung",

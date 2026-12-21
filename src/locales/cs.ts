@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "./en.ts";
 
 export const cs = {
+  "history.newer": "Novější sečení",
+  "history.older": "Starší sečení",
+  "history.month": "Posledních 30 dní",
+  "history.loaded": "Načtená sečení",
+  "history.insights": "Analýza sečení",
+  "history.stops": "Zjištěné přestávky na nabíjení",
+  "history.plan": "Start podle plánu",
+  "history.repeat": "Fotka {photo} · předchozí sečení zde: {count}",
+  "history.changes": "Změny od",
+  "schedule.sameStart": "Ve stejnou dobu začíná jiná úloha",
+  "mowingMap.estimate": "Zbývá asi {minutes} min",
+  "editor.estimate": "Zobrazit odhad zbývající doby sečení",
+  "card.updateRequired": "Aktualizujte integraci sekačky i kartu a načtěte panel znovu.",
+  "editor.noCamera": "Sekačka hlásí, že nepodporuje kameru.",
   "history.batteryAboveUsual": "Spotřeba baterie na metr čtvereční byla o {value} vyšší než u srovnatelných sečení.",
   "editor.mapTrailColor": "Barva živé trasy",
   "editor.mapZoneLabelColor": "Barva názvů zón",

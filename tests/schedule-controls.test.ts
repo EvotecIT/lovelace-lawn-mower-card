@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { discoverScheduleControls } from "../src/schedule-controls.ts";
+import { conflictingSchedules, discoverScheduleControls } from "../src/schedule-controls.ts";
 
 test("discovers and summarizes mower schedule switches", () => {
   const result = discoverScheduleControls(
@@ -105,4 +105,13 @@ test("does not claim schedules from a mower with a longer shared prefix", () => 
     ),
     ["switch.mower_2_map_1_schedule_1"],
   );
+});
+
+test("only simultaneous enabled weekday and time pairs conflict", () => {
+  const plan = { entityId: "a", label: "A", enabled: true, available: true, weekdays: [], startTimes: [],
+    tasks: [{weekday:"Mon",startTime:"9:00"},{weekday:"Tue",startTime:"11:00"}] };
+  const same = { ...plan, entityId:"b", tasks:[{weekday:"mon",startTime:"09:00"}] };
+  assert.deepEqual([...conflictingSchedules([plan, same])], ["a","b"]);
+  assert.equal(conflictingSchedules([plan, {...same,enabled:false}, {...same,available:false},
+    {...same,tasks:[{weekday:"Tue",startTime:"09:00"}]}]).size, 0);
 });

@@ -4,8 +4,16 @@ export const taskHistoryStyles = css`
   :host { display:block; color:var(--mower-text,var(--primary-text-color)); font:inherit; min-width:0; container-type:inline-size; }
   * { box-sizing:border-box; }
   section { min-width:0; }
+  .period { display:flex; flex-wrap:wrap; gap:4px; }
+  .period button[aria-pressed=true] { border-color:var(--mower-accent); font-weight:700; color:var(--mower-text); }
+  .insights h4,.insights button { margin:12px 0 4px; }
+  .insights p { margin:6px 0; color:inherit; }
+  .rate { display:grid; grid-template-columns:minmax(0,auto) minmax(24px,1fr) auto; align-items:center;
+    gap:10px; font-size:12px; padding:5px 0; font-variant-numeric:tabular-nums; }
+  .rate meter { width:100%; min-width:0; }
   :host > section { padding:16px; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .run-nav { display:flex; gap:4px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
   h3,h4,p,figure { margin:0; } h3 { font-size:16px; } h4 { font-size:14px; margin-bottom:10px; }
   p { font-size:12px; color:var(--mower-muted,var(--secondary-text-color)); line-height:1.6; overflow-wrap:anywhere; }
   header p { margin-top:4px; }
@@ -78,6 +86,9 @@ export const taskHistoryStyles = css`
   circle { fill:var(--mower-accent,var(--primary-color)); }
   .settings-values { margin-top:10px; } .zone-settings { margin-top:12px; padding-top:10px; border-top:1px solid var(--mower-border,var(--divider-color)); font-size:12px; }
   details.panel { font-size:12px; padding:0; }
+  details.insights { padding:0 14px; }
+  details.insights[open] { padding-bottom:14px; }
+  details.insights summary { margin-inline:-14px; }
   summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; padding:12px 14px; font-size:14px; font-weight:600; list-style:none; border-radius:12px; }
   summary::-webkit-details-marker { display:none; }
   summary::after { content:""; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); opacity:.6; transition:transform .15s; }

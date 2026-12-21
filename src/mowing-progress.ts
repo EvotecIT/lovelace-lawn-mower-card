@@ -26,3 +26,11 @@ export function mowingAreaProgress(
   return { completed, remaining: target - completed, total: target,
     percent: completed / target * 100, unit };
 }
+
+/** Straight-line estimate from measured work, excluding future charging and pauses. */
+export function remainingMinutes(area: MowingAreaProgress | undefined, elapsed: unknown): number | undefined {
+  if (!area || area.percent < 10 || area.remaining <= 0 ||
+      typeof elapsed !== "number" || elapsed < 5 || !Number.isFinite(elapsed)) return undefined;
+  const minutes = Math.ceil(elapsed * area.remaining / area.completed);
+  return minutes > 0 && minutes <= 1440 ? minutes : undefined;
+}

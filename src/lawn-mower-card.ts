@@ -33,7 +33,7 @@ import { MediaVisibility } from "./media-visibility";
 import { ViewingAction, validateViewingAction } from "./viewing-action";
 import { markerImageUrl, mowerMarkerSize, mowingMapPath } from "./mowing-map-logic";
 import { photoAlbumAvailable } from "./photo-album-logic";
-import { mowingAreaProgress, type MowingAreaProgress } from "./mowing-progress";
+import { remainingMinutes, mowingAreaProgress, type MowingAreaProgress } from "./mowing-progress";
 
 import {
   getStubConfig,
@@ -694,6 +694,12 @@ export class LawnMowerCard extends LitElement {
       `;
     }
 
+    const schema = mower.attributes.mower_dashboard_schema;
+    if (schema !== undefined && schema !== 1) {
+      return html`<ha-card lang=${this._locale}><div class="wrap" role="status">
+        ${this._t("card.updateRequired")}</div></ha-card>`;
+    }
+
     const title =
       this._config.name ||
       this._friendlyName(mower) ||
@@ -1038,6 +1044,8 @@ export class LawnMowerCard extends LitElement {
       coverageLabel: coverage.label,
       nextRun,
       area: coverage.area,
+      remainingMinutes: mower.state === "mowing" && this._config.show_mowing_estimate !== false
+        ? remainingMinutes(coverage.area, mower.attributes.mowing_time) : undefined,
       mowingMapPath: scenePath,
       taskHistoryPath: historyPath(mower.attributes.task_history_api_path),
       seasonSources: season,
