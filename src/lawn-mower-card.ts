@@ -1254,12 +1254,16 @@ export class LawnMowerCard extends LitElement {
         enabled: this._canPause(mower.state), run: () => this._pauseMowing() },
       { feature: LawnMowerFeature.STOP, label: this._t("action.stop"),
         enabled: this._canStop(mower.state), run: () => this._stopMowing() },
-      ...(keepTask ? [{ feature: LawnMowerFeature.DOCK, label: keepTask.label,
+      ...(keepTask ? [{ feature: undefined, label: keepTask.label,
         enabled: true, run: () => keepTask.handler() }] : []),
+      { feature: undefined, label: this._t("action.cancelTask"),
+        enabled: this._showsDedicatedCancelAction() && mowerCanCancelTask(mower),
+        run: () => this._requestCancelCurrentTask() },
       { feature: LawnMowerFeature.DOCK, label: this._dockActionLabel(mower),
-        enabled: !["unknown", "unavailable", "docked"].includes(mower.state), run: () => this._dockMower() },
-    ].filter(({ feature, enabled }) => enabled && (feature === LawnMowerFeature.STOP
-      ? mowerAdvertisesFeature(mower, feature) : mowerSupportsFeature(mower, feature)));
+        enabled: this._canDock(mower), run: () => this._dockMower() },
+    ].filter(({ feature, enabled }) => enabled && (feature === undefined ||
+      (feature === LawnMowerFeature.STOP
+        ? mowerAdvertisesFeature(mower, feature) : mowerSupportsFeature(mower, feature))));
     return html`<ha-card lang=${this._locale}><div class="wrap">
       <strong>${title} · ${this._friendlyMowerState(mower.state)}</strong>
       <div role="status">${this._t("card.updateRequired")}</div>
@@ -1267,7 +1271,9 @@ export class LawnMowerCard extends LitElement {
         ${controls.map(control => html`<button type="button" ?disabled=${busy}
           @click=${control.run}>${control.label}</button>`)}
       </div>` : nothing}
-      ${this._standardTargetAvailable(mower) ? this._renderAreaStartMenu() : nothing}
+      ${this._cancelTaskConfirmationOpen && this._showsDedicatedCancelAction() && mowerCanCancelTask(mower)
+        ? this._renderCancelTaskConfirmation()
+        : this._standardTargetAvailable(mower) ? this._renderAreaStartMenu() : nothing}
       ${feedback ? html`<div role=${feedback.error ? "alert" : "status"}>${feedback.message}</div>` : nothing}
     </div></ha-card>`;
   }
@@ -2386,6 +2392,10 @@ export class LawnMowerCard extends LitElement {
     if (!this._cancelTaskConfirmationOpen) {
       return this._renderCustomConfirmation();
     }
+    return this._renderCancelTaskConfirmation();
+  }
+
+  private _renderCancelTaskConfirmation() {
     return html`<lawn-mower-action-confirmation
       .message=${this._t("action.cancelTaskConfirm")}
       .locale=${this._locale}
