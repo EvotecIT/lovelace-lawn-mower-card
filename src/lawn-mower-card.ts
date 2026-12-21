@@ -1244,10 +1244,10 @@ export class LawnMowerCard extends LitElement {
     const busy = Boolean(this._mutationInFlight);
     const feedback = this._actionFeedback;
     const controls = [
-      { feature: LawnMowerFeature.START_MOWING, label: this._t("action.start"),
-        enabled: this._canStart(mower.state),
-        run: () => this._runMowerAction("start", this._t("action.startMowing"), () =>
-          this.hass.callService("lawn_mower", "start_mowing", { entity_id: mower.entity_id })) },
+      { feature: LawnMowerFeature.START_MOWING,
+        label: this._t(this._areaMenuShown(mower) ? "custom.cancel" : "action.start"),
+        enabled: this._canStart(mower.state) && this._standardTargetAvailable(mower),
+        run: () => this._requestStart() },
       { feature: LawnMowerFeature.PAUSE, label: this._t("action.pause"),
         enabled: this._canPause(mower.state), run: () => this._pauseMowing() },
       { feature: LawnMowerFeature.STOP, label: this._t("action.stop"),
@@ -1263,6 +1263,7 @@ export class LawnMowerCard extends LitElement {
         ${controls.map(control => html`<button type="button" ?disabled=${busy}
           @click=${control.run}>${control.label}</button>`)}
       </div>` : nothing}
+      ${this._standardTargetAvailable(mower) ? this._renderAreaStartMenu() : nothing}
       ${feedback ? html`<div role=${feedback.error ? "alert" : "status"}>${feedback.message}</div>` : nothing}
     </div></ha-card>`;
   }
@@ -4203,6 +4204,13 @@ export class LawnMowerCard extends LitElement {
         : this._t("action.dock");
   }
 
+  private _standardTargetAvailable(mower: HassEntity): boolean {
+    // The fallback cannot display or validate integration-specific targets.
+    const action = mower.attributes.selected_mowing_action;
+    return (action === undefined || action === "all_area") && !this._isZoneMowingAction()
+      && !this._multiZoneCandidateContext() && this._canStartSelectedTarget();
+  }
+
   /** Mowers with a choice of areas get the Start menu; others start right away. */
   private _requestStart(action?: LawnMowerActionConfig): void | Promise<void> {
     this._patrolMenu = undefined;
@@ -4214,7 +4222,8 @@ export class LawnMowerCard extends LitElement {
     if (!config) return;
     const mower = this.hass.states[config.entity];
     if (!mower || this._mutationInFlight || !this._canStart(mower.state) ||
-        !mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) || !this._canStartSelectedTarget()) return;
+        !mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) ||
+        !(needsStandardMowerView(mower) ? this._standardTargetAvailable(mower) : this._canStartSelectedTarget())) return;
     const control = this._areaStartControl();
     if (!control) return this._startMowing();
     this._pendingCustomAction = undefined;
@@ -4241,7 +4250,7 @@ export class LawnMowerCard extends LitElement {
       this._areaMenuContext &&
       this._canStart(mower.state) &&
       mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) &&
-      this._canStartSelectedTarget() &&
+      (needsStandardMowerView(mower) ? this._standardTargetAvailable(mower) : this._canStartSelectedTarget()) &&
       areaStartContextMatches(this._areaMenuContext, this._config, this.hass.states, this._areaStartControl())
     );
   }

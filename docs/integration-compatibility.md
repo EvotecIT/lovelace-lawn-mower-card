@@ -112,6 +112,8 @@ isn't confirmed.
 
 If a mower reports a dashboard data format this card cannot read, the card
 shows its name, state, update guidance and supported standard Home Assistant
-actions. This view respects `show_default_actions: false`. Update the integration
+actions. Area selection still opens its picker. Start is hidden when a selected
+zone, edge or spot would require the unavailable dashboard controls.
+This view respects `show_default_actions: false`. Update the integration
 and the card, then reload to restore dashboard features. Entities without a
 dashboard version keep their existing layouts.

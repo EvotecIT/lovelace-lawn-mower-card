@@ -34,3 +34,9 @@ test("remaining time requires enough current progress and numeric elapsed minute
   assert.equal(remainingMinutes(mowingAreaProgress(area("9"),area("100")),10),undefined);
   assert.equal(remainingMinutes(mowingAreaProgress(area("100"),area("100")),10),undefined);
 });
+
+test("region coverage remains visible without mixing in session-wide elapsed time", () => {
+  const local = mowingAreaProgress(area("20", {region_id: 3}), area("80", {region_id: 3}));
+  assert.equal(local?.remaining, 60);
+  assert.equal(remainingMinutes(local, 40), undefined);
+});

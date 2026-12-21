@@ -5,6 +5,7 @@ export type MowingAreaProgress = {
   remaining: number;
   total: number;
   percent: number;
+  regionScoped?: boolean;
   unit: string;
 };
 
@@ -24,12 +25,14 @@ export function mowingAreaProgress(
   if (!Number.isFinite(completed) || !Number.isFinite(target) ||
       completed < 0 || target <= 0 || completed > target) return undefined;
   return { completed, remaining: target - completed, total: target,
-    percent: completed / target * 100, unit };
+    percent: completed / target * 100, unit,
+    ...(current.attributes.region_id ? { regionScoped: true } : {}) };
 }
 
 /** Straight-line estimate from measured work, excluding future charging and pauses. */
 export function remainingMinutes(area: MowingAreaProgress | undefined, elapsed: unknown): number | undefined {
-  if (!area || area.percent < 10 || area.remaining <= 0 ||
+  // Session-wide elapsed minutes cannot establish a pace for a single region.
+  if (!area || area.regionScoped || area.percent < 10 || area.remaining <= 0 ||
       typeof elapsed !== "number" || elapsed < 5 || !Number.isFinite(elapsed)) return undefined;
   const minutes = Math.ceil(elapsed * area.remaining / area.completed);
   return minutes > 0 && minutes <= 1440 ? minutes : undefined;

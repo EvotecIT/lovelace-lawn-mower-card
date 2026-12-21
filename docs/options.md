@@ -36,7 +36,9 @@
   defaults to the translated `Garden mower` label
 - `show_mowing_estimate` defaults to `true`. Show an approximate remaining
   time while mowing after five minutes and 10% of the reported area. The pace
-  assumes constant speed and excludes future delays such as charging.
+  assumes constant speed and excludes future delays such as charging. A
+  region-specific area still displays coverage, but omits the time estimate
+  because elapsed minutes cover the whole task.
 - `show_hero_label`: optional boolean, defaults to `true`; set to `false` to
   hide the Cinematic Hero label without changing the card title
 - `hero_image`: optional Hero overview background. Use an HTTPS URL or a
