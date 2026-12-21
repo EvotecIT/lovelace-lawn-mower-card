@@ -114,6 +114,7 @@ import {
   LawnMowerFeature,
   mowerAdvertisesFeature,
   needsStandardMowerView,
+  standardStartAllowed,
   mowerSupportsFeature,
 } from "./mower-capabilities";
 import {
@@ -1243,6 +1244,7 @@ export class LawnMowerCard extends LitElement {
   private _renderStandardMower(mower: HassEntity, title: string) {
     const busy = Boolean(this._mutationInFlight);
     const feedback = this._actionFeedback;
+    const keepTask = this._taskPreservingDockAction();
     const controls = [
       { feature: LawnMowerFeature.START_MOWING,
         label: this._t(this._areaMenuShown(mower) ? "custom.cancel" : "action.start"),
@@ -1252,7 +1254,9 @@ export class LawnMowerCard extends LitElement {
         enabled: this._canPause(mower.state), run: () => this._pauseMowing() },
       { feature: LawnMowerFeature.STOP, label: this._t("action.stop"),
         enabled: this._canStop(mower.state), run: () => this._stopMowing() },
-      { feature: LawnMowerFeature.DOCK, label: this._t("action.dock"),
+      ...(keepTask ? [{ feature: LawnMowerFeature.DOCK, label: keepTask.label,
+        enabled: true, run: () => keepTask.handler() }] : []),
+      { feature: LawnMowerFeature.DOCK, label: this._dockActionLabel(mower),
         enabled: !["unknown", "unavailable", "docked"].includes(mower.state), run: () => this._dockMower() },
     ].filter(({ feature, enabled }) => enabled && (feature === LawnMowerFeature.STOP
       ? mowerAdvertisesFeature(mower, feature) : mowerSupportsFeature(mower, feature)));
@@ -4206,8 +4210,10 @@ export class LawnMowerCard extends LitElement {
 
   private _standardTargetAvailable(mower: HassEntity): boolean {
     // The fallback cannot display or validate integration-specific targets.
-    const action = mower.attributes.selected_mowing_action;
-    return (action === undefined || action === "all_area") && !this._isZoneMowingAction()
+    const selectorId = resolvedMowerCompanionEntity(
+      this.hass.states, mower.entity_id, this.hass.entities, "select", "mowing_action",
+    );
+    return standardStartAllowed(mower, selectorId ? this.hass.states[selectorId] : undefined)
       && !this._multiZoneCandidateContext() && this._canStartSelectedTarget();
   }
 
@@ -4224,6 +4230,7 @@ export class LawnMowerCard extends LitElement {
     if (!mower || this._mutationInFlight || !this._canStart(mower.state) ||
         !mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING) ||
         !(needsStandardMowerView(mower) ? this._standardTargetAvailable(mower) : this._canStartSelectedTarget())) return;
+    if (config.layout === "tile") return this._startMowing();
     const control = this._areaStartControl();
     if (!control) return this._startMowing();
     this._pendingCustomAction = undefined;

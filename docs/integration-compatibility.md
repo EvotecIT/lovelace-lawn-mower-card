@@ -112,8 +112,10 @@ isn't confirmed.
 
 If a mower reports a dashboard data format this card cannot read, the card
 shows its name, state, update guidance and supported standard Home Assistant
-actions. Area selection still opens its picker. Start is hidden when a selected
-zone, edge or spot would require the unavailable dashboard controls.
+actions. Tile starts the current selection in one call. Other layouts retain the
+area picker. Start is hidden if the mower or its action selector indicates a
+zone, edge or spot. When a matching task-preserving button is available,
+the card distinguishes docking to keep the task from docking to end it.
 This view respects `show_default_actions: false`. Update the integration
 and the card, then reload to restore dashboard features. Entities without a
 dashboard version keep their existing layouts.
