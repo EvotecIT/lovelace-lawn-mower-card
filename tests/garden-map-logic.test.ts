@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  duration, fittingLabels, gardenStage, gardenStart, gardenTarget, geometryPath, readGardenGeometry, readGardenSettings,
-  selectableAreas, targetArea, targetNames, targetSettings,
+  besideTools, duration, everyLawnDrawn, fittingLabels, gardenStage, gardenStart, gardenTarget, geometryPath, readGardenGeometry, readGardenSettings,
+  selectableAreas, targetArea, targetNames, targetSettings, toggleArea,
 } from "../src/garden-map-logic.ts";
 
 const square = [[0, 0], [10, 0], [10, 10]];
@@ -50,6 +50,27 @@ test("no choice or every lawn means the whole garden, but spots are never implie
   assert.deepEqual(gardenTarget(spots, new Set()), { areas: [], whole: false });
 });
 
+test("choosing the last lawn means the whole garden, and the next tap starts over", () => {
+  const one = toggleArea(lawns, new Set(), "lawn:1");
+  assert.deepEqual([...one], ["lawn:1"]);
+  const all = toggleArea(lawns, one, "lawn:2");
+  assert.deepEqual([...all], []);
+  assert.deepEqual([...toggleArea(lawns, all, "lawn:1")], ["lawn:1"]);
+  assert.deepEqual([...toggleArea(lawns, one, "lawn:1")], []);
+  assert.deepEqual([...toggleArea(spots, new Set(), "spot:7")], ["spot:7"]);
+});
+
+test("choosing every drawn lawn is not the whole garden while one is missing from the map", () => {
+  const missing = { available_zone_ids: [1, 2, 3] };
+  assert.equal(everyLawnDrawn(lawns, missing), false);
+  assert.equal(everyLawnDrawn(lawns, attributes), true);
+  assert.equal(everyLawnDrawn(edges, missing), true);
+  const chosen = toggleArea(lawns, new Set(["lawn:1"]), "lawn:2", false);
+  const target = gardenTarget(lawns, chosen, false);
+  assert.deepEqual(gardenStart("lawn_mower.demo", target)?.data, { entity_id: "lawn_mower.demo", zone_ids: [1, 2] });
+  assert.equal(gardenTarget(lawns, new Set(), false).whole, true);
+});
+
 test("a paused or resumable run is continued before anything new can start", () => {
   assert.equal(gardenStage("mowing", {}), "running");
   assert.equal(gardenStage("paused", {}), "resumable");
@@ -82,6 +103,14 @@ test("overlapping names give way to the larger area", () => {
   const label = { x: 50, y: 50, width: 60, height: 40 };
   assert.deepEqual(fittingLabels([{ ...label, weight: 1 }, { ...label, x: 70, weight: 9 }, { ...label, x: 500, weight: 5 }],
     { width: 200, height: 200 }), [false, true, false]);
+});
+
+test("a name slides past the corner buttons only when it nearly fits", () => {
+  const tools = { x: 294, y: 248, width: 52, height: 52 };
+  const label = { x: 240, y: 210, width: 80, height: 46 };
+  assert.equal(besideTools(label, tools), 228);
+  assert.equal(besideTools({ ...label, y: 150 }, tools), 240);
+  assert.equal(besideTools({ ...label, x: 290 }, tools), 290);
 });
 
 test("shapes are only read from the scene's own path", () => {

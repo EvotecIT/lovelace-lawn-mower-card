@@ -122,12 +122,33 @@ export function selectableAreas(
 
 export type GardenTarget = { areas: GardenArea[]; whole: boolean };
 
-/** The chosen areas, or every lawn or edge when none is chosen. Spots are always an explicit choice. */
-export function gardenTarget(areas: GardenArea[], chosen: ReadonlySet<string>): GardenTarget {
+/** Whether the map shows every lawn the mower would mow. An outline can be missing. */
+export function everyLawnDrawn(areas: GardenArea[], attributes: Record<string, unknown>): boolean {
+  if (areas[0]?.kind !== "lawn") return true;
+  const ids = attributes.available_zone_ids;
+  return !Array.isArray(ids) || new Set(ids.map(String)).size <= areas.length;
+}
+
+/**
+ * The chosen areas, or every lawn or edge when none is chosen. Spots are always an
+ * explicit choice, and so are the drawn lawns while another one is missing from the map.
+ */
+export function gardenTarget(areas: GardenArea[], chosen: ReadonlySet<string>, complete = true): GardenTarget {
   const picked = areas.filter((area) => chosen.has(area.key));
   const everything = areas.length > 0 && areas[0].kind !== "spot";
-  if (everything && (!picked.length || picked.length === areas.length)) return { areas, whole: true };
+  if (everything && (!picked.length || complete && picked.length === areas.length)) return { areas, whole: true };
   return { areas: picked, whole: false };
+}
+
+/**
+ * The choice after a tap. Adding the last lawn makes it the whole garden, which is
+ * the same as no choice, so the next tap picks one lawn again.
+ */
+export function toggleArea(
+  areas: GardenArea[], chosen: ReadonlySet<string>, key: string, complete = true,
+): ReadonlySet<string> {
+  const next = new Set(areas.map((area) => area.key).filter((area) => chosen.has(area) !== (area === key)));
+  return gardenTarget(areas, next, complete).whole ? new Set() : next;
 }
 
 /** Size of the target; a partial sum would understate the job. */
@@ -184,6 +205,15 @@ export function duration(minutes: number, locale: string): string {
     new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" }).format(value);
   const hours = Math.floor(total / 60), rest = total % 60;
   return [hours ? part(hours, "hour") : "", rest || !hours ? part(rest, "minute") : ""].filter(Boolean).join(" ");
+}
+
+type LabelBox = { x: number; y: number; width: number; height: number };
+
+/** Moves a name a little to the left when it only just touches the map buttons in the corner. */
+export function besideTools(label: LabelBox, tools: LabelBox, limit = 24): number {
+  if (Math.abs(label.y - tools.y) >= (label.height + tools.height) / 2) return label.x;
+  const x = Math.min(label.x, tools.x - (tools.width + label.width) / 2);
+  return label.x - x <= limit && x - label.width / 2 >= 0 ? x : label.x;
 }
 
 /**
