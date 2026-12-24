@@ -1535,9 +1535,13 @@ export class LawnMowerCard extends LitElement {
     if (!mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING)) return undefined;
     const available = !busy && this._canStart(mower.state);
     if (stage === "resumable") {
-      return { label: this._t("garden.continue"), icon: "mdi:play", disabled: !available,
+      const resumable = mower.attributes.task_resumable === true;
+      // With zones picked, the ordinary start begins a new task, so it isn't called Continue.
+      const restarts = !resumable && Boolean(this._zoneStartContext());
+      return { label: this._t(restarts ? "action.startMowing" : "garden.continue"), icon: "mdi:play",
+        disabled: !available || restarts && !this._canStartSelectedTarget(),
         // Only a run the mower itself calls resumable goes through the all-area start.
-        handler: () => mower.attributes.task_resumable === true
+        handler: () => resumable
           ? this._runMowerAction("start", this._t("garden.continue"), () => this._startAllAreas()) : this._startMowing() };
     }
     // Without a usable map, Start behaves as in the other layouts.
