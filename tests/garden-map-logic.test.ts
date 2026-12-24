@@ -54,10 +54,22 @@ test("choosing the last lawn means the whole garden, and the next tap starts ove
   const one = toggleArea(lawns, new Set(), "lawn:1");
   assert.deepEqual([...one], ["lawn:1"]);
   const all = toggleArea(lawns, one, "lawn:2");
-  assert.deepEqual([...all], []);
+  assert.equal(gardenTarget(lawns, all).whole, true);
   assert.deepEqual([...toggleArea(lawns, all, "lawn:1")], ["lawn:1"]);
   assert.deepEqual([...toggleArea(lawns, one, "lawn:1")], []);
   assert.deepEqual([...toggleArea(spots, new Set(), "spot:7")], ["spot:7"]);
+});
+
+test("a choice is not widened by a new area or narrowed by one that is briefly unavailable", () => {
+  for (const [all, first, second] of [[lawns, "lawn:1", "lawn:2"], [edges.slice(0, 2), edges[0].key, edges[1].key]] as const) {
+    const chosen = toggleArea(all, toggleArea(all, new Set(), first), second);
+    assert.equal(gardenTarget(all, chosen).whole, true);
+    const added = { ...all[0], key: "added" };
+    assert.deepEqual(gardenTarget([...all, added], chosen), { areas: [...all], whole: false });
+  }
+  const third = { ...lawns[0], key: "lawn:3" };
+  const kept = toggleArea([lawns[0], third], new Set(["lawn:2"]), "lawn:1");
+  assert.deepEqual(gardenTarget([...lawns, third], kept).areas, lawns);
 });
 
 test("choosing every drawn lawn is not the whole garden while one is missing from the map", () => {

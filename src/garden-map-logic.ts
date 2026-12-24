@@ -141,14 +141,17 @@ export function gardenTarget(areas: GardenArea[], chosen: ReadonlySet<string>, c
 }
 
 /**
- * The choice after a tap. Adding the last lawn makes it the whole garden, which is
- * the same as no choice, so the next tap picks one lawn again.
+ * The choice after a tap. Choosing every lawn shows as the whole garden, so the next
+ * tap picks one lawn again. The choice itself is kept, so a lawn that appears later is
+ * not added to it, and one that is briefly unavailable is not dropped.
  */
 export function toggleArea(
   areas: GardenArea[], chosen: ReadonlySet<string>, key: string, complete = true,
 ): ReadonlySet<string> {
-  const next = new Set(areas.map((area) => area.key).filter((area) => chosen.has(area) !== (area === key)));
-  return gardenTarget(areas, next, complete).whole ? new Set() : next;
+  if (gardenTarget(areas, chosen, complete).whole && areas.some((area) => chosen.has(area.key))) return new Set([key]);
+  const next = new Set(chosen);
+  if (!next.delete(key)) next.add(key);
+  return next;
 }
 
 /** Size of the target; a partial sum would understate the job. */
