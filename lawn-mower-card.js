@@ -1838,7 +1838,7 @@ var sd=Object.defineProperty;var ld=Object.getOwnPropertyDescriptor;var y=(t,a,e
     .legend { padding:8px 10px; gap:5px 12px; }
     .status { margin-left:0; }
   }
-`;var We=t=>`M${t.map(a=>a.join(" ")).join("L")}`;function tl(t){let{geometry:a,unitsPerScreenPixel:e}=t,n=a.areas.filter(l=>l.kind==="lawn"),i=Math.max(t.width,t.height)/30,o=t.trail.length>0,r=l=>{let c=t.preview;return c&&(c.zone===void 0||c.zone===l)?(c.direction+t.rotation)%180:Yt(t.settings,l)?.stripeAngle},s=n.map(l=>C`
+`;var We=t=>`M${t.map(a=>a.join(" ")).join("L")}`;function tl(t){let{geometry:a,unitsPerScreenPixel:e}=t,n=a.areas.filter(l=>l.kind==="lawn"),i=Math.max(t.width,t.height)/30,o=t.running,r=l=>{let c=t.preview;return c&&(c.zone===void 0||c.zone===l)?(c.direction+t.rotation)%180:Yt(t.settings,l)?.stripeAngle},s=n.map(l=>C`
     <path d=${`${We(l.points)}Z`} fill=${r(l.number)===void 0?"var(--garden-grass)":`url(#stripes-${l.number})`} />`);return C`
     <defs>
       ${n.map(l=>C`<pattern id=${`stripes-${l.number}`} patternUnits="userSpaceOnUse"
@@ -2038,7 +2038,7 @@ var sd=Object.defineProperty;var ld=Object.getOwnPropertyDescriptor;var y=(t,a,e
                 <feComposite in="tint" in2="spread" operator="in" result="halo" />
                 <feMerge><feMergeNode in="halo" /><feMergeNode in="solid" /></feMerge>
               </filter></defs>`:p}
-            ${b?tl({geometry:b,settings:e.zone_settings??{},preview:this.stripePreview,rotation:e.projection?.rotation??0,width:e.width,height:e.height,kind:this.areaKind,selected:this.selected,trail:this.running&&n?e.overlay.trail:[],laneWidth:Math.max((this.mowerSize?.width??dt.width)*(e.projection?.scale??0),7*o),unitsPerScreenPixel:o}):C`<image href=${this._image} x="0" y="0" width=${e.width} height=${e.height}
+            ${b?tl({geometry:b,settings:e.zone_settings??{},preview:this.stripePreview,rotation:e.projection?.rotation??0,width:e.width,height:e.height,kind:this.areaKind,selected:this.selected,running:this.running,trail:this.running&&n?e.overlay.trail:[],laneWidth:Math.max((this.mowerSize?.width??dt.width)*(e.projection?.scale??0),7*o),unitsPerScreenPixel:o}):C`<image href=${this._image} x="0" y="0" width=${e.width} height=${e.height}
               filter=${h?"url(#garden-emphasis)":p} />`}
             ${c?C`<rect class="align-frame" x="0" y="0" width=${e.width} height=${e.height}
               fill="none" vector-effect="non-scaling-stroke" />`:p}

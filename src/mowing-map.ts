@@ -1113,7 +1113,7 @@ export class LawnMowerMowingMap extends LitElement {
             ${garden ? renderGardenLayer({
               geometry: garden, settings: scene.zone_settings ?? {}, preview: this.stripePreview,
               rotation: scene.projection?.rotation ?? 0, width: scene.width, height: scene.height,
-              kind: this.areaKind, selected: this.selected, trail: this.running && fresh ? scene.overlay.trail : [],
+              kind: this.areaKind, selected: this.selected, running: this.running, trail: this.running && fresh ? scene.overlay.trail : [],
               laneWidth: Math.max((this.mowerSize?.width ?? DEFAULT_MOWER_SIZE.width) * (scene.projection?.scale ?? 0), 7 * unitsPerScreenPixel),
               unitsPerScreenPixel,
             }) : svg`<image href=${this._image} x="0" y="0" width=${scene.width} height=${scene.height}
