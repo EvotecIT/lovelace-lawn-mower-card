@@ -79,15 +79,26 @@ const hass = {
     calls.push([`${domain}.${service}`, data]);
     document.getElementById("events").textContent = `Simulated ${domain}.${service} ${JSON.stringify(data)}; no device connection.`;
     if (query.get("action") === "error") throw new Error("Simulated connection failure");
-    if (service === "select_option") entity(data.entity_id, data.option, hass.states[data.entity_id].attributes);
+    if (service === "select_option") {
+      entity(data.entity_id, data.option, hass.states[data.entity_id].attributes);
+      if (data.entity_id === "select.demo_zone") showSettings();
+    }
     if (service === "set_value") {
       const zone = settings.all ? "all" : hass.states["select.demo_zone"].state.match(/#(\d+)/)[1];
       if (data.entity_id.includes("direction")) settings[zone].direction = settings[zone].stripe_angle = data.value;
       else settings[zone].height_cm = data.value;
+      showSettings();
     }
     card.hass = { ...hass, states: { ...hass.states } };
   },
 };
+/** The numbers follow the saved settings, as the integration's do. */
+function showSettings() {
+  const saved = settings.all ?? settings[hass.states["select.demo_zone"].state.match(/#(\d+)/)[1]];
+  const set = (id, value) => entity(id, String(value), hass.states[id].attributes);
+  set(`number.demo_selected_${settings.all ? "map" : "zone"}_mowing_height`, saved.height_cm);
+  set("number.demo_selected_mowing_direction", saved.direction);
+}
 function entity(id, state, attributes) {
   hass.states[id] = { entity_id: id, state, attributes };
   hass.entities[id] = { platform: "dreame_lawn_mower", device_id: "map-demo" };

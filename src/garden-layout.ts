@@ -154,6 +154,8 @@ export const gardenLayoutStyles = css`
   .garden-battery ha-icon { --mdc-icon-size:18px; color:var(--mower-muted); }
   .garden-media { position:relative; min-width:0; overflow:hidden; aspect-ratio:var(--garden-aspect,1.2); max-height:560px; }
   .garden-media > * { height:100%; }
+  .garden-media > img { display:block; width:100%; object-fit:contain; }
+  .garden-media > img.map-fit-cover { object-fit:cover; }
   .garden-media > [hidden] { display:none; }
   .garden-media .camera-panel { aspect-ratio:auto; border:0; border-radius:0; }
   .garden-media lawn-mower-task-history { display:block; overflow:auto; overscroll-behavior:contain; }
