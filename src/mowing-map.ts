@@ -23,7 +23,7 @@ import {
   type AlignGesture, type AlignHandle, type GeoPoint, type MapAdjustment, type MapGeoreference, type WorldBackground, type WorldTileOptions, type TileFallback,
 } from "./map-georeference-logic";
 
-import { fittingLabels, gardenMap, readGardenGeometry, type GardenArea, type GardenAreaKind, type GardenGeometry, type GardenMap } from "./garden-map-logic";
+import { besideTools, fittingLabels, gardenMap, readGardenGeometry, type GardenArea, type GardenAreaKind, type GardenGeometry, type GardenMap } from "./garden-map-logic";
 import { gardenMapStyles, renderGardenLayer, type StripePreview } from "./garden-map-layer";
 
 /** Tile options per geographic background, from the card configuration. */
@@ -79,7 +79,7 @@ export class LawnMowerMowingMap extends LitElement {
   /** Areas offered for selection; empty while the mower is working. */
   @property({ attribute: false }) public areas: GardenArea[] = [];
   @property({ attribute: false }) public selected: ReadonlySet<string> = new Set();
-  /** The mower is on a run: names step back and the route shows as fresh lanes. */
+  /** A run is under way or waiting to continue: names step back and the route shows as fresh lanes. */
   @property({ type: Boolean }) public running = false;
   @property({ attribute: false }) public stripePreview?: StripePreview;
 
@@ -897,6 +897,9 @@ export class LawnMowerMowingMap extends LitElement {
     const t = this._t;
     const areas = this.areas.length ? this.areas : garden.areas.filter((area) => area.kind === "lawn");
     const number = mowerNumberFormat(this.locale, this.hass?.locale?.number_format, { maximumFractionDigits: 0 });
+    // The one or two map buttons keep their corner clear.
+    const corner = this._atFit ? 52 : 102;
+    const tools = { x: this._size.width - corner / 2, y: this._size.height - 26, width: corner, height: 52, weight: Infinity };
     const labels = areas.map((area) => {
       const at = mapToScreen({ x: area.label[0], y: area.label[1] }, this._view, this._size);
       // A spot is often smaller than its name, so the name sits above it.
@@ -905,11 +908,9 @@ export class LawnMowerMowingMap extends LitElement {
       }
       const name = area.name || `${t(area.kind === "spot" ? "common.spot" : "common.zone")} ${area.number}`;
       const detail = area.area && this.areas.length ? `${number.format(area.area)} m²` : "";
-      return { area, name, detail, ...at, weight: area.area ?? 0,
-        width: Math.max(name.length, detail.length) * 7.5 + 30, height: this.areas.length ? 46 : 18 };
+      const box = { ...at, width: Math.max(name.length, detail.length) * 7.5 + 30, height: this.areas.length ? 46 : 18 };
+      return { area, name, detail, ...box, x: besideTools(box, tools), weight: area.area ?? 0 };
     });
-    // The zoom buttons keep their corner clear.
-    const tools = { x: this._size.width - 56, y: this._size.height - 30, width: 112, height: 60, weight: Infinity };
     const fits = fittingLabels([...labels, tools], this._size);
     return html`<div class="map-text">${repeat(labels, (label) => label.area.key, (label, index) => this.areas.length ? html`
       <button type="button" class=${`area-label${fits[index] ? "" : " crowded"}`}
@@ -1112,7 +1113,7 @@ export class LawnMowerMowingMap extends LitElement {
             ${garden ? renderGardenLayer({
               geometry: garden, settings: scene.zone_settings ?? {}, preview: this.stripePreview,
               rotation: scene.projection?.rotation ?? 0, width: scene.width, height: scene.height,
-              kind: this.areaKind, selected: this.selected, trail: this.running && fresh ? scene.overlay.trail : [],
+              kind: this.areaKind, selected: this.selected, running: this.running, trail: this.running && fresh ? scene.overlay.trail : [],
               laneWidth: Math.max((this.mowerSize?.width ?? DEFAULT_MOWER_SIZE.width) * (scene.projection?.scale ?? 0), 7 * unitsPerScreenPixel),
               unitsPerScreenPixel,
             }) : svg`<image href=${this._image} x="0" y="0" width=${scene.width} height=${scene.height}
@@ -1131,7 +1132,7 @@ export class LawnMowerMowingMap extends LitElement {
                 data-mower-position=${scene.overlay.position_status}
                 data-marker-size=${marker.realSize ? "real" : "fixed"}
                 opacity=${scene.overlay.position_status === "last_known" ? "0.55" : "1"}>
-                ${garden && this.night && this.running && position.heading !== null ? svg`
+                ${garden && this.night && this.running && !scene.overlay.docked && position.heading !== null ? svg`
                   <defs><linearGradient id="headlight" gradientUnits="userSpaceOnUse" x1="0" y1="-.9" x2="0" y2="-4.6">
                     <stop offset="0" stop-color="#fff3c4" stop-opacity=".42" /><stop offset="1" stop-color="#fff3c4" stop-opacity="0" />
                   </linearGradient></defs>

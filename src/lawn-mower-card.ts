@@ -6,7 +6,8 @@ import { renderCameraStream } from "./camera-stream";
 import { keyed } from "lit/directives/keyed.js";
 import { renderGardenLayout, type GardenAdjustment, type GardenView } from "./garden-layout";
 import {
-  duration, gardenStage, gardenStart, gardenTarget, selectableAreas, targetNames, targetSettings, targetArea, zoneSettings,
+  duration, everyLawnDrawn, gardenStage, gardenStart, gardenTarget, selectableAreas, targetNames, targetSettings, targetArea,
+  toggleArea, zoneSettings,
   type GardenArea, type GardenAreaKind, type GardenMap, type GardenTarget,
 } from "./garden-map-logic";
 import { cardGridOptions, renderTile, tileSecondary, type GridOptions } from "./tile-layout";
@@ -1402,9 +1403,10 @@ export class LawnMowerCard extends LitElement {
   }
 
   private _toggleGardenArea(key: string): void {
-    const chosen = new Set(this._gardenChosen);
-    if (!chosen.delete(key)) chosen.add(key);
-    this._gardenChosen = chosen;
+    const mower = this.hass.states[this._config!.entity];
+    if (!mower) return;
+    const areas = this._gardenAreas(mower, this._gardenKinds(mower).kind);
+    this._gardenChosen = toggleArea(areas, this._gardenChosen, key, everyLawnDrawn(areas, mower.attributes));
     this._gardenDraft = undefined;
   }
 
@@ -1508,7 +1510,8 @@ export class LawnMowerCard extends LitElement {
   private async _startGarden(expected: string): Promise<void> {
     const mower = this.hass.states[this._config!.entity];
     if (!mower || this._mutationInFlight || gardenStage(mower.state, mower.attributes) !== "idle" || !this._canStart(mower.state)) return;
-    const target = gardenTarget(this._gardenAreas(mower, this._gardenKinds(mower).kind), this._gardenChosen);
+    const areas = this._gardenAreas(mower, this._gardenKinds(mower).kind);
+    const target = gardenTarget(areas, this._gardenChosen, everyLawnDrawn(areas, mower.attributes));
     if (!target.areas.length || this._gardenStartLabel(target) !== expected) return;
     await this._runMowerAction("start", expected, () => {
       const start = gardenStart(this._config!.entity, target);
@@ -1539,7 +1542,7 @@ export class LawnMowerCard extends LitElement {
       // With zones picked, the ordinary start begins a new task, so it isn't called Continue.
       const restarts = !resumable && Boolean(this._zoneStartContext());
       return { label: this._t(restarts ? "action.startMowing" : "garden.continue"), icon: "mdi:play",
-        disabled: !available || restarts && !this._canStartSelectedTarget(),
+        disabled: !available || !resumable && !this._canStartSelectedTarget(),
         // Only a run the mower itself calls resumable goes through the all-area start.
         handler: () => resumable
           ? this._runMowerAction("start", this._t("garden.continue"), () => this._startAllAreas()) : this._startMowing() };
@@ -1548,7 +1551,8 @@ export class LawnMowerCard extends LitElement {
     if (!mapUsable) return { label: this._t("action.startMowing"), icon: "mdi:play",
       disabled: !available || !this._canStartSelectedTarget(), handler: () => this._requestStart() };
     const label = this._gardenStartLabel(target);
-    const area = targetArea(target.areas);
+    // The whole garden can include a lawn the map doesn't show, so its size isn't known then.
+    const area = everyLawnDrawn(target.areas, mower.attributes) || !target.whole ? targetArea(target.areas) : undefined;
     const number = mowerNumberFormat(this._locale, this.hass.locale?.number_format, { maximumFractionDigits: 0 });
     return { label, icon: "mdi:play", disabled: !available || !target.areas.length, handler: () => this._startGarden(label),
       hint: area ? `${number.format(area)} m²` : undefined };
@@ -1598,7 +1602,7 @@ export class LawnMowerCard extends LitElement {
     const stage = gardenStage(mower.state, mower.attributes);
     const { kinds, kind } = this._gardenKinds(mower);
     const areas = this._gardenAreas(mower, kind);
-    const target = gardenTarget(areas, this._gardenChosen);
+    const target = gardenTarget(areas, this._gardenChosen, everyLawnDrawn(areas, mower.attributes));
     const garden = this._gardenMap;
     const season = seasonSources(this.hass.states, (domain, suffix) => this._ownedCompanion(domain, suffix));
     const taskHistory = historyPath(mower.attributes.task_history_api_path);
@@ -1620,14 +1624,16 @@ export class LawnMowerCard extends LitElement {
       battery: this._entityState(config.battery_entity) || this._stringAttribute(mower, "battery_level", "%"),
       stage, view, kinds, kind,
       aspect: garden ? Math.min(1.6, Math.max(0.95, garden.width / garden.height)) : 1.2,
-      notice: garden && stage === "idle" && !this._gardenMapCurrent(mower) ? this._t("garden.otherMap") : undefined,
+      notice: garden && !this._gardenMapCurrent(mower) && (stage === "idle" ||
+        stage === "resumable" && mower.attributes.task_resumable !== true && !this._canStartSelectedTarget())
+        ? this._t("garden.otherMap") : undefined,
       media: html`
         ${scenePath ? html`<lawn-mower-mowing-map garden ?hidden=${view !== "map"}
           .hass=${this.hass} .locale=${this._locale} .path=${scenePath} .active=${this._mediaVisible && view === "map"}
           .appearanceContext=${config} .background=${config.map_background} .entityId=${config.entity}
           .tiles=${worldTileConfig(config)} .mowerSize=${mowerMarkerSize(config)} .markerImage=${markerImageUrl(config.mower_marker_image)}
           .worldDim=${config.world_background_dim} .fallbackUrl=${mapUrl} .fallbackSaved=${mapEntity?.attributes.restart_preview === true}
-          .night=${this.hass.themes?.darkMode === true} .running=${stage === "running" || mower.state === "paused"}
+          .night=${this.hass.themes?.darkMode === true} .running=${stage !== "idle"}
           .areas=${stage === "idle" ? areas : []} .areaKind=${kind} .selected=${target.whole ? new Set<string>() : this._gardenChosen}
           .stripePreview=${draft?.direction === undefined ? undefined : { zone: draft.zone, direction: draft.direction }}
           @garden-map=${(event: CustomEvent<GardenMap | null>) => this._onGardenMap(event.detail, scenePath)}

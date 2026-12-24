@@ -13,6 +13,8 @@ export type GardenLayerModel = {
   height: number;
   kind: GardenAreaKind;
   selected: ReadonlySet<string>;
+  /** A run in progress shows stripes only along its route, so none until a route is known. */
+  running: boolean;
   /** Route of the current run. Its lanes show as fresh stripes on longer grass. */
   trail: number[][][];
   laneWidth: number;
@@ -25,7 +27,7 @@ export function renderGardenLayer(model: GardenLayerModel) {
   const { geometry, unitsPerScreenPixel: unit } = model;
   const lawns = geometry.areas.filter((area) => area.kind === "lawn");
   const lane = Math.max(model.width, model.height) / 30;
-  const cutting = model.trail.length > 0;
+  const cutting = model.running;
   const angle = (zone: number) => {
     const preview = model.preview;
     if (preview && (preview.zone === undefined || preview.zone === zone)) return (preview.direction + model.rotation) % 180;
