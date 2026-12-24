@@ -30,7 +30,7 @@ layouts, including phone views, are in the [gallery](docs/gallery.md).*
   and area of each run, with photos and battery use where available. A season
   view adds up this year month by month next to last year.
 - **Layouts for every dashboard:** Hero (with an optional Dashboard composition),
-  Default, Compact, and Wide, with Native HA, Modern, or Minimal styling. [Add your own](docs/customization.md)
+  Map, Default, Compact, and Wide, with Native HA, Modern, or Minimal styling. [Add your own](docs/customization.md)
   chips, tiles, and actions.
 - **Set up in the visual editor.** No YAML needed. Extra views appear on their
   own when your integration provides them.

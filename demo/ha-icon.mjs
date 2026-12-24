@@ -1,6 +1,11 @@
 // Local fixture stand-in for Home Assistant's icon host. Production uses ha-icon.
 // Authored SVG geometry keeps the preview legible without downloading an icon font.
 const shapes = {
+  "mdi:robot-mower": '<path d="M3 16v-3a6 6 0 0 1 6-6h6l5 5v4M9 16h7"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/>',
+  "mdi:battery": '<path d="M9 2h6v3h2v17H7V5h2Z" fill="currentColor" stroke="none"/>',
+  "mdi:cctv": '<path d="m3 9 13-5 4 9-9 3ZM8 15l-2 5H3m9-11 3-1"/>',
+  "mdi:cog-outline": '<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3m-8 8-3 3"/>',
+  "mdi:stop-circle-outline": '<circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9Z" fill="currentColor"/>',
   "mdi:rotate-3d-variant": '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
   "mdi:image-multiple-outline": '<rect x="6" y="3" width="15" height="13" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M6 13l4-4 4 4 2-2 5 5"/>',
   "mdi:history": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',

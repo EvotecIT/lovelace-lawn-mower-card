@@ -5,7 +5,7 @@ import { cardGridOptions, tileSecondary } from "../src/tile-layout.ts";
 test("each layout tells a Sections view its default size and limits", () => {
   assert.deepEqual(cardGridOptions("tile"), { columns: 6, rows: 1, min_columns: 6, min_rows: 1, max_rows: 1 });
   assert.deepEqual(cardGridOptions("compact"), { columns: 12, rows: "auto", min_columns: 6 });
-  for (const layout of ["default", "wide", "hero"] as const) {
+  for (const layout of ["default", "wide", "hero", "map"] as const) {
     assert.deepEqual(cardGridOptions(layout), { columns: 12, rows: "auto", min_columns: 9 });
   }
 });

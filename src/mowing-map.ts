@@ -23,6 +23,9 @@ import {
   type AlignGesture, type AlignHandle, type GeoPoint, type MapAdjustment, type MapGeoreference, type WorldBackground, type WorldTileOptions, type TileFallback,
 } from "./map-georeference-logic";
 
+import { fittingLabels, gardenMap, readGardenGeometry, type GardenArea, type GardenAreaKind, type GardenGeometry, type GardenMap } from "./garden-map-logic";
+import { gardenMapStyles, renderGardenLayer, type StripePreview } from "./garden-map-layer";
+
 /** Tile options per geographic background, from the card configuration. */
 export type WorldTileConfig = Partial<Record<WorldBackground, WorldTileOptions>>;
 
@@ -69,6 +72,19 @@ export class LawnMowerMowingMap extends LitElement {
   /** Parent render identity: sibling content can move the canvas. */
   @property({ attribute: false }) public layoutContext?: object;
 
+  /** Map layout: draw the garden itself, with areas to tap instead of a toolbar. */
+  @property({ type: Boolean, reflect: true }) public garden = false;
+  @property({ type: Boolean, reflect: true }) public night = false;
+  @property() public areaKind: GardenAreaKind = "lawn";
+  /** Areas offered for selection; empty while the mower is working. */
+  @property({ attribute: false }) public areas: GardenArea[] = [];
+  @property({ attribute: false }) public selected: ReadonlySet<string> = new Set();
+  /** The mower is on a run: names step back and the route shows as fresh lanes. */
+  @property({ type: Boolean }) public running = false;
+  @property({ attribute: false }) public stripePreview?: StripePreview;
+
+  @state() private _shapes?: { path: string; geometry: GardenGeometry };
+  private _tap?: { x: number; y: number; key: string };
   @state() private _scene?: MowingMapScene;
   @state() private _image?: string;
   /** Background request the current image came from (with or without labels). */
@@ -168,6 +184,7 @@ export class LawnMowerMowingMap extends LitElement {
       this._releaseImage();
       this._releasePhoto();
       this._scene = undefined;
+      this._shapes = undefined;
       this._error = false;
     }
     if (!this.active) {
@@ -278,6 +295,29 @@ export class LawnMowerMowingMap extends LitElement {
   private get _background(): MapBackground {
     return effectiveMapBackground(
       this._backgroundChoice ?? normalizeMapBackground(this.background), this._backgrounds);
+  }
+
+  /** Shapes of the shown map, when this is a Map layout and the integration sends them. */
+  private get _garden(): GardenGeometry | undefined {
+    return this.garden && this._shapes?.path === this._scene?.geometry_path ? this._shapes?.geometry : undefined;
+  }
+
+  private get _atFit(): boolean {
+    const scene = this._scene;
+    return !scene || (this._view.x === 0 && this._view.y === 0 && this._view.width === scene.width);
+  }
+
+  private _announceGarden(): void {
+    const scene = this._scene, geometry = this._garden;
+    this.dispatchEvent(new CustomEvent<GardenMap | null>("garden-map", {
+      detail: scene && geometry ? gardenMap(scene, geometry) : null,
+    }));
+  }
+
+  private _pick(key: string): void {
+    if (this.areas.some((area) => area.key === key)) {
+      this.dispatchEvent(new CustomEvent<string>("garden-area", { detail: key }));
+    }
   }
 
   private get _photoWanted(): boolean {
@@ -531,8 +571,19 @@ export class LawnMowerMowingMap extends LitElement {
       const response = await this._fetch(path, controller.signal);
       const scene = readMowingMapScene(await response.json(), path);
       window.clearTimeout(sceneTimeout);
+      let shapes = this.garden && this._shapes?.path === scene.geometry_path ? this._shapes : undefined;
+      if (this.garden && scene.geometry_path && !shapes) {
+        try {
+          const response = await this._fetch(scene.geometry_path, controller.signal);
+          shapes = { path: scene.geometry_path, geometry: readGardenGeometry(await response.json()) };
+        } catch (error) {
+          // Without shapes the ordinary background still shows the garden.
+          if (controller.signal.aborted) throw error;
+        }
+      }
       const backgroundPath = backgroundRequestPath(scene);
-      if (backgroundPath !== this._imagePath || !this._image) {
+      if (!shapes?.geometry.areas.length) shapes = undefined;
+      if (!shapes && (backgroundPath !== this._imagePath || !this._image)) {
         const background = await this._fetch(backgroundPath, controller.signal);
         const blob = await background.blob();
         if (blob.type !== "image/png" || blob.size > 4 * 1024 * 1024) {
@@ -559,7 +610,11 @@ export class LawnMowerMowingMap extends LitElement {
         this._imagePath = backgroundPath;
         image = undefined;
         this._view = fitMap(scene.width, scene.height);
+      } else if (shapes && scene.revision !== this._scene?.revision) {
+        this._view = fitMap(scene.width, scene.height);
       }
+      if (shapes) this._releaseImage();
+      this._shapes = shapes;
       this._scene = scene;
       if (this._align && this._align.context !== this._alignmentContext(scene)) this._cancelAlign();
       if (this._saved && (this._saved.context !== this._alignmentContext(scene) ||
@@ -569,12 +624,14 @@ export class LawnMowerMowingMap extends LitElement {
       this._expireOverlay(scene);
       this._error = false;
       this._failures = 0;
+      if (this.garden) this._announceGarden();
       void this._refreshPhoto(scene);
     } catch {
       if (this._abort === controller) {
         this._clearExpiry();
         this._error = true;
         this._failures += 1;
+        if (this.garden && !this._scene) this._announceGarden();
       }
     } finally {
       window.clearTimeout(timeout);
@@ -637,7 +694,10 @@ export class LawnMowerMowingMap extends LitElement {
   }
 
   /** Touches on the map are gestures: no text selection, callout or emulated mouse. */
-  private _noTouchDefault = { handleEvent: (event: TouchEvent) => event.preventDefault(), passive: false };
+  private _noTouchDefault = { handleEvent: (event: TouchEvent) => {
+    // A fitted garden map lets one finger scroll the page past it.
+    if (!(this._garden && this._atFit && event.touches.length < 2)) event.preventDefault();
+  }, passive: false };
   private _noDefault = (event: Event) => event.preventDefault();
 
   private _down(event: PointerEvent): void {
@@ -646,6 +706,9 @@ export class LawnMowerMowingMap extends LitElement {
     event.preventDefault();
     (event.currentTarget as SVGElement).setPointerCapture(event.pointerId);
     this._pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const area = (event.target as Element | null)?.closest?.("[data-area]")?.getAttribute("data-area");
+    this._tap = this._garden && area && this._pointers.size === 1
+      ? { x: event.clientX, y: event.clientY, key: area } : undefined;
     if (this._align && this._pointers.size === 1) {
       const handle = (event.target as Element | null)?.closest?.("[data-handle]")
         ?.getAttribute("data-handle") as AlignHandle | null | undefined;
@@ -671,6 +734,8 @@ export class LawnMowerMowingMap extends LitElement {
       x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
       y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
     });
+    if (this._tap && Math.hypot(event.clientX - this._tap.x, event.clientY - this._tap.y) > 8) this._tap = undefined;
+    if (this._garden && this._atFit && after.length === 1) return;
     const oldCentre = this._point(centre(before)), newCentre = this._point(centre(after));
     // Aligning: two fingers always move the view; one pointer moves the map,
     // drags a handle, or pans the view when it started off the map.
@@ -704,6 +769,12 @@ export class LawnMowerMowingMap extends LitElement {
   }
 
   private _up(event: PointerEvent): void {
+    const tap = this._tap;
+    this._tap = undefined;
+    if (tap && event.type === "pointerup") {
+      // An edge has no area of its own to hit: its lawn stands for it.
+      this._pick(this.areaKind === "edge" ? tap.key.replace("lawn:", "edge:") : tap.key);
+    }
     this._pointers.delete(event.pointerId);
     if (!this._pointers.size) this._rect = undefined;
     // Lifting one of two fingers continues as a view pan, never as a map move.
@@ -714,6 +785,8 @@ export class LawnMowerMowingMap extends LitElement {
 
   private _wheel(event: WheelEvent): void {
     if (!this._scene) return;
+    // Scrolling the page must not get caught by a fitted garden map; Ctrl or a pinch still zooms.
+    if (this._garden && this._atFit && !event.ctrlKey) return;
     event.preventDefault();
     // The wheel always zooms the view, aligning or not.
     this._zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, this._point({ x: event.clientX, y: event.clientY }));
@@ -817,6 +890,46 @@ export class LawnMowerMowingMap extends LitElement {
         <span class="zone-label" style=${`left:${label.x}px;top:${label.y}px;font-size:${ZONE_LABEL_PX}px`}
           >${label.name}</span>`)}
     </div>`;
+  }
+
+  /** Names over the garden: buttons that choose an area, or plain names during a run. */
+  private _renderAreaLabels(scene: MowingMapScene, garden: GardenGeometry) {
+    const t = this._t;
+    const areas = this.areas.length ? this.areas : garden.areas.filter((area) => area.kind === "lawn");
+    const number = mowerNumberFormat(this.locale, this.hass?.locale?.number_format, { maximumFractionDigits: 0 });
+    const labels = areas.map((area) => {
+      const at = mapToScreen({ x: area.label[0], y: area.label[1] }, this._view, this._size);
+      // A spot is often smaller than its name, so the name sits above it.
+      if (area.kind === "spot") {
+        at.y = mapToScreen({ x: area.label[0], y: Math.min(...area.points.map((point) => point[1])) }, this._view, this._size).y - 28;
+      }
+      const name = area.name || `${t(area.kind === "spot" ? "common.spot" : "common.zone")} ${area.number}`;
+      const detail = area.area && this.areas.length ? `${number.format(area.area)} m²` : "";
+      return { area, name, detail, ...at, weight: area.area ?? 0,
+        width: Math.max(name.length, detail.length) * 7.5 + 30, height: this.areas.length ? 46 : 18 };
+    });
+    // The zoom buttons keep their corner clear.
+    const tools = { x: this._size.width - 56, y: this._size.height - 30, width: 112, height: 60, weight: Infinity };
+    const fits = fittingLabels([...labels, tools], this._size);
+    return html`<div class="map-text">${repeat(labels, (label) => label.area.key, (label, index) => this.areas.length ? html`
+      <button type="button" class=${`area-label${fits[index] ? "" : " crowded"}`}
+        style=${`left:${label.x}px;top:${label.y}px`} aria-pressed=${String(this.selected.has(label.area.key))}
+        @click=${() => this._pick(label.area.key)}>
+        <span>${label.name}</span>${label.detail ? html`<span>${label.detail}</span>` : nothing}</button>`
+      : fits[index] ? html`<span class="area-name" style=${`left:${label.x}px;top:${label.y}px`}>${label.name}</span>` : nothing)}</div>`;
+  }
+
+  private _renderGardenTools(scene: MowingMapScene, position: boolean) {
+    const t = this._t;
+    const note = this._error ? t("mowingMap.unavailable")
+      : this.running && !position ? t(positionStatusKey(scene, false)) : undefined;
+    return html`${note ? html`<div class="garden-note" role="status">${note}</div>` : nothing}
+      <div class="garden-tools">
+        ${this._atFit ? nothing : html`<button type="button" @click=${this._fit} aria-label=${t("mowingMap.fit")}
+          title=${t("mowingMap.fit")}>${mapControlIcon("fit")}</button>`}
+        <button type="button" class="zoom" @click=${() => this._zoom(1.6)} aria-label=${t("mowingMap.zoomIn")}
+          title=${t("mowingMap.zoomIn")} ?disabled=${scene.width / this._view.width >= this._limits.maxZoom - 1e-6}>+</button>
+      </div>`;
   }
 
   /** The base pin (pivot) of "Align from the base", and the pull line while pulling. */
@@ -948,9 +1061,10 @@ export class LawnMowerMowingMap extends LitElement {
     // Inside an aligning map, map pixels are drawn larger by the adjustment's size.
     const marker = mowerMarkerTransform(unitsPerScreenPixel / (align?.adjustment.scale ?? 1),
       scene?.projection?.scale, this.mowerSize);
+    const garden = scene ? this._garden : undefined;
     const body = html`
-      <div class="viewport" data-map-state=${this._error ? "error" : scene ? "ready" : "loading"}>
-        <div class="toolbar" aria-label=${this._t("mowingMap.tools")}>
+      <div class=${`viewport${garden ? " garden" : ""}`} data-map-state=${this._error ? "error" : scene ? "ready" : "loading"}>
+        ${garden ? nothing : html`<div class="toolbar" aria-label=${this._t("mowingMap.tools")}>
           <span class="map-name">${scene?.name || this._t("mowingMap.garden")}</span>
           <div class="tool-actions">
             <button class="zoom" @click=${() => this._zoom(1.4)} ?disabled=${!scene || zoom >= this._limits.maxZoom - 1e-6}
@@ -968,12 +1082,12 @@ export class LawnMowerMowingMap extends LitElement {
               aria-label=${this._t("mowingMap.centre")} title=${this._t("mowingMap.centre")}
               >${mapControlIcon("centre")}<span>${this._t("mowingMap.centre")}</span></button>
           </div>
-        </div>
+        </div>`}
         ${align ? this._renderAlignBar(align) : nothing}
         <div class=${`canvas${world ? " world" : ""}`}>
-        ${scene && this._image ? html`
+        ${scene && (this._image || garden) ? html`
           ${world && reference ? this._renderTiles(scene, world, reference) : nothing}
-          <svg class=${`map-canvas${align ? " aligning" : ""}`}
+          <svg class=${`map-canvas${align ? " aligning" : ""}${this._atFit ? " at-fit" : ""}`}
             viewBox=${`${this._view.x} ${this._view.y} ${this._view.width} ${this._view.height}`}
             tabindex="0" role="img" aria-label=${this._t("mowingMap.mapLabel")}
             @pointerdown=${this._down} @pointermove=${this._move} @pointerup=${this._up}
@@ -985,7 +1099,7 @@ export class LawnMowerMowingMap extends LitElement {
             ${this._photoWanted && this._photo && this._photoPath === scene.real_scene_path ? svg`
               <image class="real-scene" href=${this._photo} x="0" y="0"
                 width=${scene.width} height=${scene.height} />` : nothing}
-            ${emphasis ? svg`<defs>
+            ${emphasis && !garden ? svg`<defs>
               <filter id="garden-emphasis" x="-5%" y="-5%" width="110%" height="110%"
                 color-interpolation-filters="sRGB">
                 <feComponentTransfer in="SourceGraphic" result="solid">
@@ -995,11 +1109,17 @@ export class LawnMowerMowingMap extends LitElement {
                 <feComposite in="tint" in2="spread" operator="in" result="halo" />
                 <feMerge><feMergeNode in="halo" /><feMergeNode in="solid" /></feMerge>
               </filter></defs>` : nothing}
-            <image href=${this._image} x="0" y="0" width=${scene.width} height=${scene.height}
-              filter=${emphasis ? "url(#garden-emphasis)" : nothing} />
+            ${garden ? renderGardenLayer({
+              geometry: garden, settings: scene.zone_settings ?? {}, preview: this.stripePreview,
+              rotation: scene.projection?.rotation ?? 0, width: scene.width, height: scene.height,
+              kind: this.areaKind, selected: this.selected, trail: this.running && fresh ? scene.overlay.trail : [],
+              laneWidth: Math.max((this.mowerSize?.width ?? DEFAULT_MOWER_SIZE.width) * (scene.projection?.scale ?? 0), 7 * unitsPerScreenPixel),
+              unitsPerScreenPixel,
+            }) : svg`<image href=${this._image} x="0" y="0" width=${scene.width} height=${scene.height}
+              filter=${emphasis ? "url(#garden-emphasis)" : nothing} />`}
             ${align ? svg`<rect class="align-frame" x="0" y="0" width=${scene.width} height=${scene.height}
               fill="none" vector-effect="non-scaling-stroke" />` : nothing}
-            ${fresh ? scene.overlay.trail.map((segment) => svg`
+            ${fresh && !garden ? scene.overlay.trail.map((segment) => svg`
               <polyline class="trail-outline" points=${segment.map((point) => point.join(",")).join(" ")}
                 fill="none" stroke-width="5" vector-effect="non-scaling-stroke"
                 stroke-linecap="round" stroke-linejoin="round" />
@@ -1007,16 +1127,22 @@ export class LawnMowerMowingMap extends LitElement {
                 fill="none" stroke-width="2.5" vector-effect="non-scaling-stroke"
                 stroke-linecap="round" stroke-linejoin="round" />`) : nothing}
             ${position ? svg`
-              <g transform=${`translate(${position.x} ${position.y}) scale(${marker.scale})`}
+              <g class="mower" style=${`transform:translate(${position.x}px,${position.y}px)`}><g transform=${`scale(${marker.scale})`}
                 data-mower-position=${scene.overlay.position_status}
                 data-marker-size=${marker.realSize ? "real" : "fixed"}
                 opacity=${scene.overlay.position_status === "last_known" ? "0.55" : "1"}>
+                ${garden && this.night && this.running && position.heading !== null ? svg`
+                  <defs><linearGradient id="headlight" gradientUnits="userSpaceOnUse" x1="0" y1="-.9" x2="0" y2="-4.6">
+                    <stop offset="0" stop-color="#fff3c4" stop-opacity=".42" /><stop offset="1" stop-color="#fff3c4" stop-opacity="0" />
+                  </linearGradient></defs>
+                  <path fill="url(#headlight)" transform=${`rotate(${position.heading})`} d="M-.4-.9-2-4.6H2L.4-.9Z" />` : nothing}
                 ${mowerMapMarker(position.heading, marker, this._markerCheck.usable(this._wantedMarker()))}
-              </g>` : nothing}
+              </g></g>` : nothing}
             </g>
             ${align ? this._renderHandles(scene, align, unitsPerScreenPixel) : nothing}
           </svg>
-          ${this._renderOverlayText(scene, align)}
+          ${garden ? html`${this._renderAreaLabels(scene, garden)}${this._renderGardenTools(scene, Boolean(position))}`
+            : this._renderOverlayText(scene, align)}
           ${align ? this._renderBasePin(scene, align) : nothing}
           ${world ? this._renderAttribution(world) : nothing}
           ${world && !align && !this._aligned ? html`
@@ -1026,7 +1152,7 @@ export class LawnMowerMowingMap extends LitElement {
             @error=${() => { this._fallbackFailed = true; }} />` : html`
           <div class="map-empty">${this._t(this._loading ? "mowingMap.loading" : "mowingMap.unavailable")}</div>`}
         </div>
-        <div class="legend">
+        ${garden ? nothing : html`<div class="legend">
           <span class="legend-item"><span class="swatch" aria-hidden="true"></span>${this._t("mowingMap.garden")}</span>
           ${fresh && scene?.overlay.trail.length ? html`
             <span class="legend-item"><span class="swatch route" aria-hidden="true"></span>${this._t(
@@ -1039,12 +1165,12 @@ export class LawnMowerMowingMap extends LitElement {
           ${!scene && this.fallbackSaved && !this._fallbackFailed ? html` · ${this._t("card.savedPreview")}` : nothing}
           </span>
           <span class="coverage-note">${this._t("mowingMap.coverageUnavailable")}</span>
-        </div>
+        </div>`}
       </div>`;
     return align ? html`
       <dialog class="align-dialog" aria-label=${this._t("mowingMap.alignTools")}
         @cancel=${(event: Event) => { event.preventDefault(); this._cancelAlign(); }}>${body}</dialog>` : body;
   }
 
-  static styles = mowingMapStyles;
+  static styles = [mowingMapStyles, gardenMapStyles];
 }

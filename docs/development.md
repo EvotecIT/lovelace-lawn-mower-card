@@ -59,6 +59,7 @@ both panels), 390 px (dark theme, both panels), and 1080 px (light theme,
 | --- | --- | --- |
 | Light Dashboard | `/demo/customization.html?composition=dashboard&theme=light&width=1080&capture=1` | 1080 px wide |
 | Dark phone Dashboard | `/demo/customization.html?composition=dashboard&theme=dark&width=390&capture=1` | 390 px wide |
+| Map layout | `/demo/map.html`, with `theme=dark`, `state=mowing`, `state=paused`, `mode=global`, `map=picture`, `width=1000` | 420 px wide by default |
 | Full-width map | `/demo/customization.html?composition=dashboard&theme=light&width=1080&panels=none&capture=1` | 1080 px wide |
 
 ## Releases

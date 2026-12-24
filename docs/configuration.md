@@ -238,6 +238,8 @@ tiles:
 - `wide`: puts the map on the left and actions/stats on the right when space allows
 - `hero`: image-led overview with live battery, mission, and coverage values;
   Overview, Map, 3D, and Camera views; and a compact primary action rail
+- `map`: the garden itself is the control: tap lawns, edges or spots on a drawn
+  map, then start exactly those. See [Map layout](#map-layout)
 - `tile`: one row like Home Assistant's tile card: the mower's state, progress
   and battery (or the next run, or the reason it isn't mowing) and one button
   to pause or start; tap the tile for the mower's details
@@ -250,7 +252,7 @@ The card tells a Sections view its default size, and you can resize it there:
 |---|---|---|
 | `tile` | half a section, one row | half a section |
 | `compact` | full width, height follows content | half a section |
-| `default`, `wide`, `hero` | full width, height follows content | three quarters of a section |
+| `default`, `wide`, `hero`, `map` | full width, height follows content | three quarters of a section |
 
 ```yaml
 type: custom:lawn-mower-card
@@ -261,6 +263,39 @@ layout: tile
 The older `wide` preset uses a browser-width breakpoint. Use `hero`, `default`,
 or `compact` in narrow columns on a wide desktop dashboard until its
 container-resizing limitation is addressed.
+
+### Map layout
+
+```yaml
+type: custom:lawn-mower-card
+entity: lawn_mower.my_mower
+layout: map
+map_entity: camera.my_mower_map
+```
+
+The map shows each lawn with its name, its area and stripes in its saved mowing
+direction. Tap lawns to choose them; the main button always names what it will
+mow. With nothing chosen it mows the whole garden. **Edges** and **Spots** work
+the same way when the mower has them, and a spot always has to be picked.
+
+**Adjust** changes the cutting height and stripe direction. These are the
+mower's saved settings, for the whole garden or for one chosen lawn, depending on
+the map's preference mode. They stay in place for later and scheduled runs.
+**Adjust** is left out when `controls_mode` is `hidden` or `custom`.
+
+While the mower works, the map shows its live position and the route it has
+reported as fresh stripes. That is where the mower drove, not a measurement of
+the grass it cut. A paused run offers **Continue mowing** before anything new
+can be started.
+
+On a phone, one finger scrolls the page past the map; pinch or use **+** to zoom,
+then drag to look around. Camera, history and settings sit in the bottom row.
+Settings always open in a sheet, so `controls_layout` has no effect here, and the
+3D view and header summary belong to the other layouts.
+
+Choosing areas needs a Dreame Lawn Mower integration version that sends garden
+shapes. With an older version, or another brand, the layout shows the usual map
+picture and Start works as in the other layouts.
 
 With the Dreame integration, completed runtime mission and area values remain
 available after docking. The Hero layout labels those values `Last mission` and

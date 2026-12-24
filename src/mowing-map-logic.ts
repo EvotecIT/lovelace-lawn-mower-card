@@ -1,6 +1,7 @@
 import {
   readMapGeoreference, readMapProjection, type MapGeoreference, type MapProjection,
 } from "./map-georeference-logic.ts";
+import { geometryPath, readGardenSettings, type GardenSettings } from "./garden-map-logic.ts";
 
 /** Validated, bounded contract for independent map backgrounds and live overlays. */
 export type MapPoint = { x: number; y: number };
@@ -25,6 +26,9 @@ export type MowingMapScene = {
   georeference: MapGeoreference | null;
   /** Zone names and label points in native units; null with older integrations. */
   zones: MowingMapZone[] | null;
+  /** Garden shapes for the Map layout; null with older integrations. */
+  geometry_path?: string | null;
+  zone_settings?: GardenSettings;
   overlay: {
     position: (MapPoint & { heading: number | null }) | null;
     trail: number[][][];
@@ -97,6 +101,8 @@ export function readMowingMapScene(value: unknown, path: string, receivedAt = Da
     projection: readMapProjection(data.projection),
     georeference: readMapGeoreference(data.georeference),
     zones: readZones(data.zones),
+    geometry_path: geometryPath(data.geometry_path, path, data.revision),
+    zone_settings: readGardenSettings(data.zone_settings),
     overlay: {
       position: (status === "current" || retained) && validPoint(position)
         ? { x: position.x as number, y: position.y as number,
