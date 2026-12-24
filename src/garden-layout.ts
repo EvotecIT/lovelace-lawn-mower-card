@@ -38,6 +38,7 @@ export type GardenLayoutModel = {
   settings?: {
     summary: string;
     open: boolean;
+    adjustable: boolean;
     adjustments: GardenAdjustment[];
     hint: string;
   };
@@ -73,10 +74,10 @@ function renderSettings(model: GardenLayoutModel) {
   return html`<div class="garden-settings">
     <div class="garden-settings-line">
       <span>${settings.summary}</span>
-      <button type="button" class="garden-adjust" aria-expanded=${String(settings.open)} @click=${model.onAdjustOpen}>
-        ${model.t("garden.adjust")}</button>
+      ${settings.adjustable ? html`<button type="button" class="garden-adjust" aria-expanded=${String(settings.open)} @click=${model.onAdjustOpen}>
+        ${model.t("garden.adjust")}</button>` : nothing}
     </div>
-    ${settings.open ? html`<div class="garden-adjustments">
+    ${settings.adjustable && settings.open ? html`<div class="garden-adjustments">
       ${settings.adjustments.map((item) => html`<label>
         <span>${item.label}<strong>${item.text}</strong></span>
         <input type="range" min=${item.limits.min} max=${item.limits.max} step=${item.limits.step}

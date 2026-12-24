@@ -281,6 +281,7 @@ the same way when the mower has them, and a spot always has to be picked.
 **Adjust** changes the cutting height and stripe direction. These are the
 mower's saved settings, for the whole garden or for one chosen lawn, depending on
 the map's preference mode. They stay in place for later and scheduled runs.
+**Adjust** is left out when `controls_mode` is `hidden` or `custom`.
 
 While the mower works, the map shows its live position and the route it has
 reported as fresh stripes. That is where the mower drove, not a measurement of

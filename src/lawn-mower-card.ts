@@ -1453,6 +1453,8 @@ export class LawnMowerCard extends LitElement {
     ].filter(Boolean).join(" · ");
     return summary ? {
       summary, adjustments, open: this._gardenAdjustOpen,
+      // Like the other automatic controls, Hidden and Custom leave Adjust out.
+      adjustable: !["hidden", "custom"].includes(this._config?.controls_mode || "auto"),
       hint: !adjustments.length ? this._t(scope ? "garden.adjustUnavailable" : "garden.adjustOne")
         : scope?.zone === undefined ? this._t("garden.savedAll")
         : this._t("garden.savedZone", { name: this._gardenAreaName(target.areas[0]) }),
@@ -1464,12 +1466,18 @@ export class LawnMowerCard extends LitElement {
     const id = scope && this._gardenAdjustEntity(key, scope.zone);
     if (!scope || !id || !Number.isFinite(value) || this._mutationInFlight) return;
     const draft = this._gardenDraft = { zone: scope.zone, [key]: value };
+    const mowerId = this._config!.entity, mapSelect = this._ownedCompanion("select", "map");
+    const selectedMap = () => JSON.stringify([mapSelect && this.hass.states[mapSelect]?.state,
+      this.hass.states[mowerId]?.attributes.selected_map_index]);
+    const map = selectedMap();
     await this._runMowerAction(`number:${id}`, this._t("action.set", {
       name: this._t(key === "height" ? "garden.height" : "garden.direction"),
     }), async () => {
       // The mower's zone numbers edit whichever zone is selected in Home Assistant.
       if (scope.selector && scope.option && this.hass.states[scope.selector]?.state !== scope.option) {
         await this.hass.callService("select", "select_option", { entity_id: scope.selector, option: scope.option });
+        // They follow the selected map too, where the same zone number is another lawn.
+        if (selectedMap() !== map) throw new Error(this._t("card.zonesChanged"));
       }
       await this.hass.callService("number", "set_value", { entity_id: id, value });
     });
@@ -1643,7 +1651,7 @@ export class LawnMowerCard extends LitElement {
       alerts: this._renderAlerts(mower),
       feedback: this._actionFeedback || this._connectionFeedback(mower),
       confirmation: this._renderActionConfirmation(),
-      extra: html`${settings}${renderTiles(this._buildTiles(), tileColumns(config.tile_columns))}`,
+      extra: html`${settings}${this._renderRecentConditions()}${renderTiles(this._buildTiles(), tileColumns(config.tile_columns))}`,
       onKind: next => { this._gardenKind = next; this._gardenChosen = new Set(); this._gardenDraft = undefined; },
       onAdjustOpen: () => { this._gardenAdjustOpen = !this._gardenAdjustOpen; },
       onAdjustInput: (key, value) => { this._gardenDraft = { zone: this._gardenScope(target)?.zone, [key]: value }; },
@@ -2086,7 +2094,8 @@ export class LawnMowerCard extends LitElement {
     if (!sheet) return content;
     const picker = onCard.map(id => this._renderEntityControl(id));
     // The map itself is the zone picker while it shows the lawns.
-    const pickerContent = garden && this._gardenMap ? nothing : picker.length && !hero ? html`<div class="selectors">${picker}</div>` : picker;
+    const mower = this.hass.states[this._config!.entity];
+    const pickerContent = garden && mower && this._gardenKinds(mower).kinds.length ? nothing : picker.length && !hero ? html`<div class="selectors">${picker}</div>` : picker;
     if (!hasContent) {
       return html`${pickerContent}`;
     }
