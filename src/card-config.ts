@@ -90,7 +90,7 @@ export type LawnMowerCardConfig = {
   viewing_action?: ViewingActionConfig;
   locale?: LocalePreference;
   name?: string;
-  layout?: "default" | "compact" | "wide" | "hero" | "tile";
+  layout?: "default" | "compact" | "wide" | "hero" | "map" | "tile";
   hero_label?: string;
   show_mowing_estimate?: boolean;
   show_hero_label?: boolean;

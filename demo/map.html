@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Map layout · local fixture</title>
+  <style>
+    :root { color-scheme:light; --primary-text-color:#1c1c1c; --secondary-text-color:#5f6368; --divider-color:#e0e0e0; --primary-color:#03749f; --text-primary-color:#fff; --card-background-color:#fff; --secondary-background-color:#f4f5f6; }
+    :root.dark { color-scheme:dark; --primary-text-color:#e6e6e6; --secondary-text-color:#a4a8ab; --divider-color:#383a3c; --primary-color:#4cb8e6; --text-primary-color:#0b1c24; --card-background-color:#1c1d1f; --secondary-background-color:#111213; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:16px; background:var(--secondary-background-color); color:var(--primary-text-color); font:14px system-ui,sans-serif; }
+    main { width:var(--preview-width,420px); max-width:100%; margin:auto; }
+    nav { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; } a { color:var(--primary-color); }
+    #events { padding:12px 0; color:var(--secondary-text-color); font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Preview"><a href="?">Phone</a><a href="?width=1000">Wide</a><a href="?theme=dark">Dark</a><a href="?state=mowing">Mowing</a><a href="?state=paused">Paused</a><a href="?mode=global">One setting</a><a href="?map=picture">Older integration</a></nav>
+    <lawn-mower-card id="mower"></lawn-mower-card>
+    <div id="events" role="status">No mower commands sent.</div>
+  </main>
+  <script type="module" src="./map.mjs"></script>
+</body>
+</html>

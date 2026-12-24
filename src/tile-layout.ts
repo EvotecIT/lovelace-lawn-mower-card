@@ -3,7 +3,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import type { CardAppearance } from "./card-appearance";
 import type { MowerAlertSeverity } from "./mower-alerts";
 
-export type CardLayout = "default" | "compact" | "wide" | "hero" | "tile";
+export type CardLayout = "default" | "compact" | "wide" | "hero" | "map" | "tile";
 
 export type GridOptions = {
   columns: number | "full";

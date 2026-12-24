@@ -4,6 +4,11 @@ import { fitLabelRows, textOverflow } from "./label-fit";
 import { renderMediaSwitch, resolveStandardMedia, standardMediaViews, type StandardMediaView } from "./media-switch";
 import { renderCameraStream } from "./camera-stream";
 import { keyed } from "lit/directives/keyed.js";
+import { renderGardenLayout, type GardenAdjustment, type GardenView } from "./garden-layout";
+import {
+  duration, gardenStage, gardenStart, gardenTarget, selectableAreas, targetNames, targetSettings, targetArea, zoneSettings,
+  type GardenArea, type GardenAreaKind, type GardenMap, type GardenTarget,
+} from "./garden-map-logic";
 import { cardGridOptions, renderTile, tileSecondary, type GridOptions } from "./tile-layout";
 import { maintenanceParts, renderMaintenancePanel, type MaintenancePartKey } from "./maintenance";
 import { ForecastSubscription, renderWeekPlan, weekPlan, type DayForecast } from "./week-plan";
@@ -100,6 +105,7 @@ import {
 } from "./map-presentation";
 import {
   createTranslator,
+  mowerNumberFormat,
   resolveLocale,
   type SupportedLocale,
   type TranslationKey,
@@ -312,6 +318,14 @@ export class LawnMowerCard extends LitElement {
     openHelper: entityId => this._showMoreInfo(entityId),
   });
   @state() private _settingsOpen = false;
+  @state() private _gardenView: GardenView = "map";
+  /** The garden the Map layout shows; undefined until loaded, null when only a picture is available. */
+  @state() private _gardenMap?: GardenMap | null;
+  @state() private _gardenKind: GardenAreaKind = "lawn";
+  @state() private _gardenChosen: ReadonlySet<string> = new Set();
+  @state() private _gardenAdjustOpen = false;
+  /** A slider's value until the mower reports it back; no zone means the whole garden. */
+  @state() private _gardenDraft?: { zone?: number; height?: number; direction?: number };
   private _settingsTrigger?: HTMLElement;
   @state() private _patrolMenu?: { kind: DreamePatrolKind; keys: ZoneSelectionKeys };
   @state() private _areaMenuContext?: AreaStartContext;
@@ -448,6 +462,7 @@ export class LawnMowerCard extends LitElement {
       this._areaMenuTrigger = undefined;
       this._resetTraditionalPointCloudState();
       this._resetHeroMediaState();
+      this._resetGarden();
     } else if (previousLayout === "hero" && nextLayout !== "hero") {
       this._resetHeroMediaState();
     } else if (previousLayout !== nextLayout) {
@@ -455,6 +470,7 @@ export class LawnMowerCard extends LitElement {
       this._cameraMounted = false;
       this._clearCameraUnmountTimer();
       this._resetCameraRecovery();
+      this._resetGarden();
     }
     this._config = config;
     this._viewingAction.sync(this.hass, config);
@@ -738,7 +754,7 @@ export class LawnMowerCard extends LitElement {
     const camera = layout === "hero" ? undefined : this._presentableCamera(mower);
     const mediaViews = standardMediaViews(showMap, showPointCloud, Boolean(camera));
     const mediaView = resolveStandardMedia(this._standardMediaView, mediaViews);
-    this._shownStandardMedia = layout === "hero" ? undefined : mediaView;
+    this._shownStandardMedia = layout === "hero" || layout === "map" ? undefined : mediaView;
 
     if (layout === "hero") {
       return this._renderHeroCard(
@@ -751,6 +767,7 @@ export class LawnMowerCard extends LitElement {
         scheduleControls,
       );
     }
+    if (layout === "map") return this._renderGardenCard(mower, title, subtitle, mapEntity, mapUrl, camera, controlEntities, scheduleControls);
 
     return html`
       <ha-card class=${cardAppearance(this._config).classes} style=${styleMap(cardAppearance(this._config).styles)} lang=${this._locale}>
@@ -947,7 +964,7 @@ export class LawnMowerCard extends LitElement {
       this._config?.show_point_cloud ??
       Boolean(pointCloudPathFromEntity(mapEntity));
     const layout = this._config?.layout || "default";
-    if (layout === "hero") {
+    if (layout === "hero" || layout === "map") {
       return 8;
     }
     const media = showMap || showPointCloud || Boolean(this._cameraCandidate());
@@ -1237,6 +1254,7 @@ export class LawnMowerCard extends LitElement {
   private _cameraViewActive(): boolean {
     return this._config?.layout === "hero"
       ? this._heroView === "camera"
+      : this._config?.layout === "map" ? this._gardenView === "camera"
       : this._shownStandardMedia === "camera";
   }
 
@@ -1312,6 +1330,308 @@ export class LawnMowerCard extends LitElement {
       appearance: cardAppearance(config),
       locale: this._locale,
       action: config.show_default_actions === false ? undefined : action,
+      onMoreInfo: () => this._showMoreInfo(),
+    });
+  }
+
+  private _resetGarden(): void {
+    this._gardenView = "map";
+    this._gardenMap = undefined;
+    this._gardenKind = "lawn";
+    this._gardenChosen = new Set();
+    this._gardenAdjustOpen = false;
+    this._gardenDraft = undefined;
+  }
+
+  private _selectGardenView(view: GardenView): void {
+    const previous = this._gardenView;
+    this._gardenView = view;
+    this._cameraViewChanged(view === "camera", previous === "camera");
+  }
+
+  /** Areas of one kind the mower would accept now; none while it is on another map. */
+  private _gardenAreas(mower: HassEntity, kind: GardenAreaKind): GardenArea[] {
+    const garden = this._gardenMap;
+    const service = { lawn: "start_zone_mowing", edge: "start_edge_mowing", spot: "start_spot_mowing" }[kind];
+    if (!garden || !this._gardenMapCurrent(mower) || !this.hass.services?.[DREAME_LAWN_MOWER_SERVICE_DOMAIN]?.[service]) return [];
+    return selectableAreas(garden.geometry, kind, mower.attributes);
+  }
+
+  /** The kinds this garden offers, and the chosen one while it is still offered. */
+  private _gardenKinds(mower: HassEntity): { kinds: GardenAreaKind[]; kind: GardenAreaKind } {
+    const kinds = (["lawn", "edge", "spot"] as const).filter(kind => this._gardenAreas(mower, kind).length);
+    return { kinds, kind: kinds.includes(this._gardenKind) ? this._gardenKind : kinds[0] ?? "lawn" };
+  }
+
+  private _gardenMapCurrent(mower: HassEntity): boolean {
+    const active = mower.attributes.app_current_map_index;
+    return this._selectedZoneMapIsCurrent() && (active === undefined || active === null || active === this._gardenMap?.mapIndex);
+  }
+
+  private _gardenAreaName(area: GardenArea): string {
+    return area.name || `${this._t(area.kind === "spot" ? "common.spot" : "common.zone")} ${area.number}`;
+  }
+
+  private _onGardenMap(garden: GardenMap | null): void {
+    const previous = this._gardenMap;
+    this._gardenMap = garden;
+    // Area IDs repeat between maps, so a choice never follows the mower to another one.
+    if (previous && garden && previous.mapIndex !== garden.mapIndex) {
+      this._gardenChosen = new Set();
+      this._gardenDraft = undefined;
+    }
+    const draft = this._gardenDraft;
+    if (!draft || !garden || this._mutationInFlight) return;
+    const saved = draft.zone === undefined ? garden.settings.all : zoneSettings(garden.settings, draft.zone);
+    if ((draft.height === undefined || saved?.height === draft.height) &&
+        (draft.direction === undefined || saved?.direction === draft.direction)) this._gardenDraft = undefined;
+  }
+
+  private _toggleGardenArea(key: string): void {
+    const chosen = new Set(this._gardenChosen);
+    if (!chosen.delete(key)) chosen.add(key);
+    this._gardenChosen = chosen;
+    this._gardenDraft = undefined;
+  }
+
+  /** Where Adjust writes: the whole garden's record, or the one chosen lawn's. */
+  private _gardenScope(target: GardenTarget): { zone?: number; option?: string; selector?: string } | undefined {
+    if (this._gardenMap?.settings.all) return {};
+    if (target.areas.length !== 1 || target.areas[0].kind === "spot") return undefined;
+    const zone = target.areas[0].number;
+    const selector = this._ownedCompanion("select", "zone");
+    const option = selector ? this._zoneChoices(selector).find(choice => choice.id === zone)?.label : undefined;
+    return option ? { zone, option, selector } : undefined;
+  }
+
+  private _ownedCompanion(domain: string, ...suffixes: string[]): string | undefined {
+    return resolvedOwnedMowerCompanionEntity(this.hass.states, this._config!.entity, this.hass.entities, domain, ...suffixes);
+  }
+
+  private _gardenAdjustEntity(key: GardenAdjustment["key"], zone?: number): string | undefined {
+    const id = key === "direction"
+      ? this._ownedCompanion("number", "selected_mowing_direction", "selected_mowing_direction_degrees")
+      : this._ownedCompanion("number", zone === undefined ? "selected_map_mowing_height" : "selected_zone_mowing_height");
+    return id && !this._isUnavailableEntity(this.hass.states[id]) ? id : undefined;
+  }
+
+  private _gardenValue(key: GardenAdjustment["key"], value: number): string {
+    const number = mowerNumberFormat(this._locale, this.hass.locale?.number_format, { maximumFractionDigits: 1 }).format(value);
+    return key === "height" ? `${number} cm` : `${number}°`;
+  }
+
+  private _gardenSettings(target: GardenTarget) {
+    const garden = this._gardenMap;
+    const saved = garden ? targetSettings(garden.settings, target.areas) : undefined;
+    if (!saved) return undefined;
+    const scope = this._gardenScope(target);
+    const draft = this._gardenDraft && this._gardenDraft.zone === scope?.zone ? this._gardenDraft : undefined;
+    const adjustments = saved === "mixed" || !scope ? [] : (["height", "direction"] as const).flatMap((key): GardenAdjustment[] => {
+      const value = draft?.[key] ?? saved[key], id = this._gardenAdjustEntity(key, scope.zone);
+      const limits = id ? numberControlSettings(this.hass.states[id]) : undefined;
+      return value === undefined || !limits ? [] : [{ key, value, limits,
+        label: this._t(key === "height" ? "garden.height" : "garden.direction"), text: this._gardenValue(key, value) }];
+    });
+    const values = saved === "mixed" ? undefined : { ...saved, ...draft };
+    const summary = !values ? this._t("garden.mixed") : [
+      values.height === undefined ? undefined : this._gardenValue("height", values.height),
+      values.direction === undefined ? undefined : this._t("garden.stripes", { direction: this._gardenValue("direction", values.direction) }),
+    ].filter(Boolean).join(" · ");
+    return summary ? {
+      summary, adjustments, open: this._gardenAdjustOpen,
+      hint: !adjustments.length ? this._t(scope ? "garden.adjustUnavailable" : "garden.adjustOne")
+        : scope?.zone === undefined ? this._t("garden.savedAll")
+        : this._t("garden.savedZone", { name: this._gardenAreaName(target.areas[0]) }),
+    } : undefined;
+  }
+
+  private async _saveGardenSetting(target: GardenTarget, key: GardenAdjustment["key"], value: number): Promise<void> {
+    const scope = this._gardenScope(target);
+    const id = scope && this._gardenAdjustEntity(key, scope.zone);
+    if (!scope || !id || !Number.isFinite(value) || this._mutationInFlight) return;
+    const draft = this._gardenDraft = { zone: scope.zone, [key]: value };
+    await this._runMowerAction(`number:${id}`, this._t("action.set", {
+      name: this._t(key === "height" ? "garden.height" : "garden.direction"),
+    }), async () => {
+      // The mower's zone numbers edit whichever zone is selected in Home Assistant.
+      if (scope.selector && scope.option && this.hass.states[scope.selector]?.state !== scope.option) {
+        await this.hass.callService("select", "select_option", { entity_id: scope.selector, option: scope.option });
+      }
+      await this.hass.callService("number", "set_value", { entity_id: id, value });
+    });
+    if (this._actionFeedback?.error && this._gardenDraft === draft) this._gardenDraft = undefined;
+  }
+
+  /**
+   * The mower's own all-area start, which also continues a paused run. The
+   * integration's start follows its Mowing Action, so that is set first.
+   */
+  private async _startAllAreas(): Promise<void> {
+    const selector = this._ownedCompanion("select", "mowing_action");
+    const entity = selector ? this.hass.states[selector] : undefined;
+    const all = "All area";
+    if (entity && entity.state !== all && Array.isArray(entity.attributes.options) && entity.attributes.options.includes(all)) {
+      await this.hass.callService("select", "select_option", { entity_id: selector!, option: all });
+    } else if (entity?.state !== all && !["all_area", undefined].includes(
+      this.hass.states[this._config!.entity]?.attributes.selected_mowing_action as string | undefined)) {
+      // Without that select, a start could mow a single earlier target instead.
+      throw new Error(this._t("garden.actionUnavailable"));
+    }
+    await this.hass.callService("lawn_mower", "start_mowing", { entity_id: this._config!.entity });
+  }
+
+  /** The tap may be older than the last update, so the target is resolved again here. */
+  private async _startGarden(expected: string): Promise<void> {
+    const mower = this.hass.states[this._config!.entity];
+    if (!mower || this._mutationInFlight || gardenStage(mower.state, mower.attributes) !== "idle" || !this._canStart(mower.state)) return;
+    const target = gardenTarget(this._gardenAreas(mower, this._gardenKinds(mower).kind), this._gardenChosen);
+    if (!target.areas.length || this._gardenStartLabel(target) !== expected) return;
+    await this._runMowerAction("start", expected, () => {
+      const start = gardenStart(this._config!.entity, target);
+      return start ? this.hass.callService(start.domain, start.service, start.data) : this._startAllAreas();
+    });
+  }
+
+  private _gardenStartLabel(target: GardenTarget): string {
+    const kind = target.areas[0]?.kind;
+    if (!target.areas.length) return this._t("garden.pickSpot");
+    if (target.whole) return this._t(kind === "edge" ? "garden.mowAllEdges" : "garden.mowAll");
+    const name = targetNames(target.areas.map(area => this._gardenAreaName(area)), this._locale);
+    return this._t(kind === "edge" ? "garden.mowEdges" : "garden.mowTarget", { name });
+  }
+
+  private _gardenMain(mower: HassEntity, target: GardenTarget, mapUsable: boolean) {
+    const busy = Boolean(this._mutationInFlight);
+    const stage = gardenStage(mower.state, mower.attributes);
+    if (this._config?.show_default_actions === false) return undefined;
+    if (stage === "running") {
+      return mowerSupportsFeature(mower, LawnMowerFeature.PAUSE)
+        ? { label: this._t("action.pause"), icon: "mdi:pause", disabled: busy, handler: () => this._pauseMowing() } : undefined;
+    }
+    if (!mowerSupportsFeature(mower, LawnMowerFeature.START_MOWING)) return undefined;
+    const available = !busy && this._canStart(mower.state);
+    if (stage === "resumable") {
+      return { label: this._t("garden.continue"), icon: "mdi:play", disabled: !available,
+        // Only a run the mower itself calls resumable goes through the all-area start.
+        handler: () => mower.attributes.task_resumable === true
+          ? this._runMowerAction("start", this._t("garden.continue"), () => this._startAllAreas()) : this._startMowing() };
+    }
+    // Without a usable map, Start behaves as in the other layouts.
+    if (!mapUsable) return { label: this._t("action.startMowing"), icon: "mdi:play",
+      disabled: !available || !this._canStartSelectedTarget(), handler: () => this._requestStart() };
+    const label = this._gardenStartLabel(target);
+    const area = targetArea(target.areas);
+    const number = mowerNumberFormat(this._locale, this.hass.locale?.number_format, { maximumFractionDigits: 0 });
+    return { label, icon: "mdi:play", disabled: !available || !target.areas.length, handler: () => this._startGarden(label),
+      hint: area ? `${number.format(area)} m²` : undefined };
+  }
+
+  private _gardenSecondary(mower: HassEntity): DisplayAction[] {
+    const custom = this._buildCustomActions(mower);
+    if (this._config?.show_default_actions === false) return custom;
+    const disabled = Boolean(this._mutationInFlight);
+    const keep = this._taskPreservingDockAction();
+    return [
+      ...(keep ? [keep] : []),
+      ...(mowerSupportsFeature(mower, LawnMowerFeature.DOCK) && this._canDock(mower)
+        ? [{ label: this._dockActionLabel(mower), icon: "mdi:home-import-outline", disabled, handler: () => this._dockMower() }] : []),
+      ...(this._supportsCancelCurrentTask() && mowerCanCancelTask(mower)
+        ? [{ label: this._t("action.cancelTask"), icon: "mdi:stop-circle-outline", disabled, handler: () => this._requestCancelCurrentTask() }] : []),
+      ...(this._supportsStop(mower) && this._canStop(mower.state)
+        ? [{ label: this._t("action.stop"), icon: "mdi:stop", disabled, handler: () => this._stopMowing() }] : []),
+      ...custom,
+    ];
+  }
+
+  private _gardenProgress(mower: HassEntity) {
+    const area = this._heroCoverageMetric().area;
+    const reported = Number.parseFloat(this._heroMissionMetric().value ?? "");
+    const percent = area?.percent ?? (Number.isFinite(reported) ? reported : undefined);
+    if (percent === undefined) return undefined;
+    const format = (value: number, options: Intl.NumberFormatOptions) =>
+      mowerNumberFormat(this._locale, this.hass.locale?.number_format, options).format(value);
+    const left = mower.state === "mowing" && this._config?.show_mowing_estimate !== false
+      ? remainingMinutes(area, mower.attributes.mowing_time) : undefined;
+    const bounded = Math.max(0, Math.min(100, percent));
+    return {
+      percent: bounded, percentText: format(bounded / 100, { style: "percent", maximumFractionDigits: 0 }),
+      left: left === undefined ? undefined : this._t("garden.left", { duration: duration(left, this._locale) }),
+      area: area ? this._t("garden.done", { done: format(area.completed, { maximumFractionDigits: 0 }),
+        total: `${format(area.total, { maximumFractionDigits: 0 })} ${area.unit}` }) : undefined,
+    };
+  }
+
+  private _renderGardenCard(
+    mower: HassEntity, title: string, subtitle: string, mapEntity: HassEntity | undefined, mapUrl: string | undefined,
+    camera: HassEntity | undefined, controlEntities: string[], schedules: ScheduleControl[],
+  ) {
+    const config = this._config!;
+    const stage = gardenStage(mower.state, mower.attributes);
+    const { kinds, kind } = this._gardenKinds(mower);
+    const areas = this._gardenAreas(mower, kind);
+    const target = gardenTarget(areas, this._gardenChosen);
+    const garden = this._gardenMap;
+    const season = seasonSources(this.hass.states, (domain, suffix) => this._ownedCompanion(domain, suffix));
+    const taskHistory = historyPath(mower.attributes.task_history_api_path);
+    const historyAvailable = Boolean(taskHistory) || hasSeasonSources(season);
+    const wanted = this._gardenView;
+    const view = wanted === "camera" && !camera || wanted === "history" && !historyAvailable ? "map" : wanted;
+    const nextRun = this._nextRunLabel(mower,
+      defaultHelperEntities(this.hass.states, config.entity, this.hass.entities, config.schedule_calendar_entity));
+    const showMap = config.show_map !== false;
+    const scenePath = showMap ? this._mapPath(mapEntity) : undefined;
+    const settings = this._renderControlContent(controlEntities, schedules);
+    const hasSettings = Boolean(controlEntities.length || schedules.length || this._maintenanceParts().length ||
+      !["hidden", "custom"].includes(config.controls_mode || "auto") && mowingAutomationStatus(this.hass.states, config.entity));
+    const toggle = (next: GardenView) => () => this._selectGardenView(view === next ? "map" : next);
+    const draft = this._gardenDraft;
+    return renderGardenLayout({
+      t: this._t, title, locale: this._locale, appearance: cardAppearance(config), busy: Boolean(this._mutationInFlight),
+      stateKey: mower.state.toLowerCase().replace(/[^a-z0-9_-]+/g, "-"),
+      subtitle: [subtitle, nextRun ? `${this._t("hero.nextRun")} ${nextRun}` : undefined].filter(Boolean).join(" · "),
+      battery: this._entityState(config.battery_entity) || this._stringAttribute(mower, "battery_level", "%"),
+      stage, view, kinds, kind,
+      aspect: garden ? Math.min(1.6, Math.max(0.95, garden.width / garden.height)) : 1.2,
+      notice: garden && stage === "idle" && !this._gardenMapCurrent(mower) ? this._t("garden.otherMap") : undefined,
+      media: html`
+        ${scenePath ? html`<lawn-mower-mowing-map garden ?hidden=${view !== "map"}
+          .hass=${this.hass} .locale=${this._locale} .path=${scenePath} .active=${this._mediaVisible && view === "map"}
+          .appearanceContext=${config} .background=${config.map_background} .entityId=${config.entity}
+          .tiles=${worldTileConfig(config)} .mowerSize=${mowerMarkerSize(config)} .markerImage=${markerImageUrl(config.mower_marker_image)}
+          .worldDim=${config.world_background_dim} .fallbackUrl=${mapUrl} .fallbackSaved=${mapEntity?.attributes.restart_preview === true}
+          .night=${this.hass.themes?.darkMode === true} .running=${stage === "running" || mower.state === "paused"}
+          .areas=${stage === "idle" ? areas : []} .areaKind=${kind} .selected=${target.whole ? new Set<string>() : this._gardenChosen}
+          .stripePreview=${draft?.direction === undefined ? undefined : { zone: draft.zone, direction: draft.direction }}
+          @garden-map=${(event: CustomEvent<GardenMap | null>) => this._onGardenMap(event.detail)}
+          @garden-area=${(event: CustomEvent<string>) => this._toggleGardenArea(event.detail)}
+        ></lawn-mower-mowing-map>`
+        : view !== "map" ? nothing
+        : showMap && mapUrl ? html`<img class=${mapPresentationClasses(config.map_fit, config.map_position)} src=${mapUrl} alt=${title} />`
+        : html`<div class="map-placeholder" role="status">${this._t(mapEntity ? "card.mapUnavailable" : "card.mapMissing")}</div>`}
+        ${camera && (view === "camera" || this._cameraMounted) ? this._renderCameraPanel(camera, view === "camera", false) : nothing}
+        ${view === "history" ? html`<lawn-mower-task-history .hass=${this.hass} .path=${taskHistory} .locale=${this._locale}
+          .seasonSources=${season} .scheduleOutcomes=${mower.attributes.recent_scheduled_runs} .active=${this._mediaVisible}
+        ></lawn-mower-task-history>` : nothing}`,
+      settings: areas.length ? this._gardenSettings(target) : undefined,
+      progress: this._gardenProgress(mower),
+      main: this._gardenMain(mower, target, kinds.length > 0),
+      secondary: this._gardenSecondary(mower),
+      links: [
+        ...(camera ? [{ label: this._t("hero.camera"), icon: "mdi:cctv", pressed: view === "camera", handler: toggle("camera") }] : []),
+        ...(historyAvailable ? [{ label: this._t("history.title"), icon: "mdi:history", pressed: view === "history", handler: toggle("history") }] : []),
+        ...(hasSettings ? [{ label: this._t("garden.settings"), icon: "mdi:cog-outline", handler: (event: Event) => {
+          this._settingsTrigger = event.currentTarget as HTMLElement;
+          this._settingsOpen = true;
+        } }] : []),
+      ],
+      alerts: this._renderAlerts(mower),
+      feedback: this._actionFeedback || this._connectionFeedback(mower),
+      confirmation: this._renderActionConfirmation(),
+      extra: html`${settings}${renderTiles(this._buildTiles(), tileColumns(config.tile_columns))}`,
+      onKind: next => { this._gardenKind = next; this._gardenChosen = new Set(); this._gardenDraft = undefined; },
+      onAdjustOpen: () => { this._gardenAdjustOpen = !this._gardenAdjustOpen; },
+      onAdjustInput: (key, value) => { this._gardenDraft = { zone: this._gardenScope(target)?.zone, [key]: value }; },
+      onAdjust: (key, value) => { void this._saveGardenSetting(target, key, value); },
       onMoreInfo: () => this._showMoreInfo(),
     });
   }
@@ -1515,7 +1835,7 @@ export class LawnMowerCard extends LitElement {
             `
           : !this._cameraMounted
           ? html`
-              <button type="button" class="dashboard-camera-start" @click=${() => this._selectStandardMedia("camera")}>
+              <button type="button" class="dashboard-camera-start" @click=${() => this._config?.layout === "map" ? this._selectGardenView("camera") : this._selectStandardMedia("camera")}>
                 <ha-icon icon="mdi:play-circle-outline"></ha-icon>
                 <strong>${this._t("dashboard.openCamera")}</strong>
                 <span>${this._t("dashboard.cameraOnDemand")}</span>
@@ -1714,13 +2034,19 @@ export class LawnMowerCard extends LitElement {
     )))];
   }
 
+  /** The Map layout keeps its settings behind one button, whatever the other layouts use. */
+  private get _usesSettingsSheet(): boolean {
+    return this._config?.layout === "map" || controlsLayout(this._config?.controls_layout) === "sheet";
+  }
+
   private _renderControlContent(controlEntities: string[], schedules: ScheduleControl[], hero = false) {
+    const garden = this._config!.layout === "map";
     const groups = controlGroups(
       controlEntities,
       this._config!,
       this.hass.entities,
     );
-    const sheet = controlsLayout(this._config!.controls_layout) === "sheet";
+    const sheet = this._usesSettingsSheet;
     // The zone picker chooses what Start mows, so it stays on the card; the sheet holds the settings.
     const zonePicker = (id: string) =>
       this._zoneStartContext()?.entityId === id && this._zoneChoices(id).length >= 2;
@@ -1734,7 +2060,8 @@ export class LawnMowerCard extends LitElement {
     const content = this._renderSettingsContent(groups, schedules, automation, inlineContent, customFirst);
     if (!sheet) return content;
     const picker = onCard.map(id => this._renderEntityControl(id));
-    const pickerContent = picker.length && !hero ? html`<div class="selectors">${picker}</div>` : picker;
+    // The map itself is the zone picker while it shows the lawns.
+    const pickerContent = garden && this._gardenMap ? nothing : picker.length && !hero ? html`<div class="selectors">${picker}</div>` : picker;
     const maintenance = this._maintenanceParts();
     if (!inSheet.length && !schedules.length && !automation && !groups.settings.length && !groups.preferences.length && !maintenance.length) {
       return html`${pickerContent}`;
@@ -1752,7 +2079,7 @@ export class LawnMowerCard extends LitElement {
     ]);
     return html`
       ${pickerContent}
-      ${renderSettingsEntry({
+      ${garden ? nothing : renderSettingsEntry({
         title: this._t("settings.sheetTitle"),
         summary,
         open: this._settingsOpen,
@@ -1839,7 +2166,7 @@ export class LawnMowerCard extends LitElement {
 
   /** The Hero's Next run opens the week plan in the settings sheet. */
   private _openWeekPlan(): void {
-    if (controlsLayout(this._config?.controls_layout) === "sheet" && !this._settingsOpen) {
+    if (this._usesSettingsSheet && !this._settingsOpen) {
       this._settingsTrigger = this.shadowRoot?.activeElement as HTMLElement | undefined;
       this._settingsOpen = true;
     }
