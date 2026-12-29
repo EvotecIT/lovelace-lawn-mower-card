@@ -33,10 +33,10 @@
   "homepage": "https://github.com/EvotecIT/lovelace-lawn-mower-card#readme",
   "dependencies": {
     "lit": "^3.3.3",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   }
